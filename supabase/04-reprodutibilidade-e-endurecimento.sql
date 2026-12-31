@@ -17,6 +17,25 @@
 -- subscriptions: versões anteriores exigiam essas tabelas e abortariam;
 -- aqui elas são opcionais e só são endurecidas se existirem.
 --
+-- Correções incorporadas após a aplicação real (2026-12-31, conferência
+-- final exatamente a esperada: 17 tabelas com RLS, perfis=1,
+-- admin_users=1, escrita_anon=0, anon_em_privadas=0), para o arquivo
+-- reproduzir o banco como ficou:
+--   a) profiles não tinha is_active: a coluna
+--      profiles.is_active boolean not null default true é adicionada e
+--      profile_is_active()/is_active_user() leem via to_jsonb, então
+--      funcionam com ou sem a coluna (sem ela, vale status='active').
+--   b) submissions usa user_id como dono (não submitted_by): a detecção
+--      de dono força user_id nessa tabela.
+--   c) as views de contagem tinham TRUNCATE para anon: a escrita
+--      (insert/update/delete/truncate/references/trigger) é revogada
+--      explicitamente das views, mantendo só SELECT anon/authenticated
+--      nas três conhecidas.
+-- Nota: as partes em supabase/partes-04/ foram conferidas byte a byte
+-- contra este arquivo (concatenadas = arquivo inteiro); a divergência
+-- relatada na aplicação foi da cópia no navegador, não dos arquivos.
+-- Ao editar este arquivo, regenere as partes.
+--
 -- O que faz:
 --   1. Reproduz as correções feitas direto no banco depois do 03:
 --      businesses.neighborhood, events.period, events.location_text,
@@ -174,6 +193,7 @@ begin
       add column if not exists account_type text not null default 'pf',
       add column if not exists display_name text not null default '',
       add column if not exists status text not null default 'active',
+      add column if not exists is_active boolean not null default true,
       add column if not exists role text not null default 'user',
       add column if not exists blocked_reason text,
       add column if not exists blocked_at timestamptz,
@@ -187,6 +207,8 @@ begin
      where status is null or status::text not in ('active', 'blocked');
     update public.profiles set role = 'user'
      where role is null or role::text not in ('user', 'admin');
+    update public.profiles set is_active = (status = 'active')
+     where is_active is null;
     alter table public.profiles
       alter column account_type set default 'pf',
       alter column account_type set not null,
@@ -194,6 +216,8 @@ begin
       alter column display_name set not null,
       alter column status set default 'active',
       alter column status set not null,
+      alter column is_active set default true,
+      alter column is_active set not null,
       alter column role set default 'user',
       alter column role set not null;
   end if;
@@ -291,12 +315,18 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$ select public.is_admin(); $$;
 
+-- Leitura via to_jsonb: profiles pode não ter is_active (banco anterior
+-- à aplicação do 04). Sem a coluna, is_active cai para status='active';
+-- com a coluna, os dois precisam concordar (bloqueado nunca é ativo).
 create or replace function public.is_active_user()
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (select 1 from public.profiles p
-                  where p.id = auth.uid() and p.status = 'active');
+                  where p.id = auth.uid()
+                    and p.status = 'active'
+                    and coalesce((to_jsonb(p) ->> 'is_active')::boolean,
+                                 true));
 $$;
 
 create or replace function public.profile_is_active(p_id uuid)
@@ -305,7 +335,9 @@ language sql stable security definer set search_path = public
 as $$
   select p_id is not null and exists (
     select 1 from public.profiles p
-     where p.id = p_id and p.status = 'active');
+     where p.id = p_id
+       and p.status = 'active'
+       and coalesce((to_jsonb(p) ->> 'is_active')::boolean, true));
 $$;
 
 -- Ninguém se elege administrador nem muda o próprio status/tipo/e-mail
@@ -320,6 +352,7 @@ begin
     if auth.uid() is not null and not public.is_admin() then
       new.role := 'user';
       new.status := 'active';
+      new.is_active := true;
       new.blocked_reason := null;
       new.blocked_at := null;
       new.blocked_by := null;
@@ -331,6 +364,7 @@ begin
     new.id := old.id;
     new.role := old.role;
     new.status := old.status;
+    new.is_active := old.is_active;
     new.account_type := old.account_type;
     new.blocked_reason := old.blocked_reason;
     new.blocked_at := old.blocked_at;
@@ -705,6 +739,15 @@ begin
                 when 'profile_id' then 9 else 10 end
      limit 1;
 
+    -- submissions: o dono real é user_id (achado da aplicação); mesmo
+    -- que exista submitted_by, ele não manda nas políticas.
+    if rec.tbl = 'submissions' and exists (
+         select 1 from information_schema.columns c
+          where c.table_schema = 'public' and c.table_name = 'submissions'
+            and c.column_name = 'user_id') then
+      v_owner_col := 'user_id';
+    end if;
+
     v_has_status := exists (select 1 from information_schema.columns c
                              where c.table_schema = 'public'
                                and c.table_name = rec.tbl
@@ -865,6 +908,11 @@ begin
     end loop;
     execute format('revoke all on table public.%I from public, anon, authenticated',
                    v_view.nome);
+    -- Explícito (achado da aplicação: as views de contagem tinham
+    -- TRUNCATE para anon): nenhuma escrita de cliente em view.
+    execute format('revoke insert, update, delete, truncate, references, trigger '
+                   || 'on table public.%I from public, anon, authenticated',
+                   v_view.nome);
     if v_view.nome in ('event_interest_counts', 'place_rating_summary',
                        'promo_like_counts') then
       execute format('grant select on public.%I to anon, authenticated', v_view.nome);
@@ -958,10 +1006,11 @@ commit;
 --     revoke execute on functions from public, anon, authenticated;
 
 -- Conferência final: uma linha, só contagens/booleanos, sem dado pessoal.
--- Esperado: colunas_diretas_ok=true, admins_paralela_existe=false,
--- anon_em_privadas=0, anon_select_businesses_events=2,
--- authenticated_select_nucleo=4, tabelas_reais_com_rls =
--- tabelas_reais_existentes (17 neste banco), escrita_anon=0.
+-- Esperado: colunas_diretas_ok=true, profiles_is_active_ok=true,
+-- admins_paralela_existe=false, anon_em_privadas=0,
+-- anon_select_businesses_events=2, authenticated_select_nucleo=4,
+-- tabelas_reais_com_rls = tabelas_reais_existentes (17 neste banco),
+-- escrita_anon=0, escrita_anon_views=0.
 select
   (exists (select 1 from information_schema.columns
             where table_schema = 'public' and table_name = 'businesses'
@@ -971,6 +1020,11 @@ select
                   and column_name in ('period', 'location_text')
                 group by table_name having count(*) = 2))
     as colunas_diretas_ok,
+  exists (select 1 from information_schema.columns
+           where table_schema = 'public' and table_name = 'profiles'
+             and column_name = 'is_active' and data_type = 'boolean'
+             and is_nullable = 'NO')
+    as profiles_is_active_ok,
   (to_regclass('public.admins') is not null) as admins_paralela_existe,
   (select count(*) from information_schema.role_table_grants
     where table_schema = 'public' and grantee in ('anon', 'PUBLIC')
@@ -1016,4 +1070,11 @@ select
                          'favorites','notifications','owner_claims','places',
                          'profiles','promo_likes','promos','reports',
                          'reviews','submissions'))
-    as escrita_anon;
+    as escrita_anon,
+  (select count(*) from information_schema.role_table_grants
+    where table_schema = 'public' and grantee in ('anon', 'PUBLIC')
+      and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                             'REFERENCES', 'TRIGGER')
+      and table_name in ('event_interest_counts', 'place_rating_summary',
+                         'promo_like_counts'))
+    as escrita_anon_views;
