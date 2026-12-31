@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1226">
 <meta name="description" content="Bora, Uruguaiana! O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, organizados por dia, noite e madrugada.">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Bora, Uruguaiana!</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -135,6 +135,12 @@
       <button type="button" class="filtro-conta ativo" data-conta="pf">Pessoa física</button>
       <button type="button" class="filtro-conta" data-conta="empresa">Empresa</button>
     </div>
+    <div class="cartao">
+      <h3>Entrar com Google</h3>
+      <p class="meta">O servidor do aplicativo já foi criado. O login de verdade, com a tua conta Google, está <strong>em configuração</strong>. Quando ficar pronto, é por aqui que tu entra — sem criar senha nova para o aplicativo.</p>
+      <button type="button" id="login-google" class="botao-google" disabled>Continuar com Google — em configuração</button>
+      <p id="login-msg" role="status"></p>
+    </div>
     <form id="form-conta">
       <label id="rotulo-nome">Teu nome ou apelido
         <input name="nome" required minlength="2" maxlength="60" autocomplete="name">
@@ -158,10 +164,42 @@
 
   <section id="privacidade" aria-labelledby="titulo-privacidade">
     <h2 id="titulo-privacidade">Privacidade e segurança</h2>
-    <p>Nesta versão de demonstração, o aplicativo <strong>não pede senha, documento nem pagamento</strong> e não envia teus dados para servidor. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome salvo ficam só neste aparelho.</p>
+    <p>Nesta versão de demonstração, o aplicativo <strong>não pede senha, documento nem pagamento</strong> e não envia teus dados pessoais para o servidor — ele só pergunta ao servidor se o login com Google já está ligado. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome salvo ficam só neste aparelho.</p>
     <p>Se alguém pedir senha, código ou Pix em nome do Bora, Uruguaiana!, desconfia: nesta etapa isso não faz parte do aplicativo.</p>
     <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
     <p id="privacidade-msg" role="status"></p>
+  </section>
+
+  <!-- Página do administrador: preparada, mas oculta. Só aparece depois que
+       o servidor confirmar que a conta Google conectada é a do administrador.
+       Esconder aqui é só visual; a permissão de verdade é conferida no
+       servidor em cada ação. -->
+  <section id="admin" aria-labelledby="titulo-admin" hidden>
+    <h2 id="titulo-admin">Administrador</h2>
+    <p class="aviso">Área do dono do aplicativo, em preparação. As ações abaixo só funcionam com o servidor ligado e a conta de administrador conectada.</p>
+    <div class="grade">
+      <article class="cartao">
+        <h3>Usuários</h3>
+        <p class="meta">Bloquear e desbloquear quem quebrar as regras.</p>
+        <div id="admin-usuarios"></div>
+      </article>
+      <article class="cartao">
+        <h3>Denúncias</h3>
+        <p class="meta">Golpe, rolê falso, abuso e conteúdo ilegal para revisar.</p>
+        <div id="admin-denuncias"></div>
+      </article>
+      <article class="cartao">
+        <h3>Empresas pendentes</h3>
+        <p class="meta">Aprovar ou recusar estabelecimentos novos.</p>
+        <div id="admin-empresas"></div>
+      </article>
+      <article class="cartao">
+        <h3>Conteúdo</h3>
+        <p class="meta">Remover rolê ou evento que não deveria estar no ar.</p>
+        <div id="admin-conteudo"></div>
+      </article>
+    </div>
+    <p id="admin-msg" role="status"></p>
   </section>
 </main>
 
@@ -169,6 +207,7 @@
   <p>Bora, Uruguaiana! — feito para a cidade, de dia, à noite e de madrugada.</p>
 </footer>
 
+<script src="backend-config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

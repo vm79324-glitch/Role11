@@ -337,6 +337,57 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
     "Pronto: marcações, anúncios de exemplo e nome salvo foram apagados deste aparelho.";
 });
 
+/* Backend: o projeto no servidor já existe, mas o login com Google só é
+   liberado quando o próprio servidor confirmar que o provedor Google está
+   configurado. Enquanto isso, o botão fica desativado e honesto, e a página
+   de administrador continua oculta. Quando o login abrir, o fluxo será:
+   entrar com Google, perguntar ao servidor se esta conta é a do
+   administrador (função am_i_admin) e só então mostrar a área de ADM.
+   Nenhuma decisão de permissão é tomada no aparelho: bloquear usuário,
+   aprovar empresa e remover conteúdo são ações conferidas no servidor. */
+(function prepararBackend() {
+  const config = window.BORA_BACKEND || {};
+  const configurado =
+    typeof config.supabaseUrl === "string" && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config.supabaseUrl) &&
+    typeof config.supabaseAnonKey === "string" && config.supabaseAnonKey.length > 20;
+  const botao = document.getElementById("login-google");
+  const msg = document.getElementById("login-msg");
+  if (!botao) return;
+  botao.disabled = true;
+  if (!configurado) {
+    botao.textContent = "Continuar com Google — em preparação";
+    if (msg) msg.textContent =
+      "Ainda não é o login de verdade: estamos preparando o servidor. Por enquanto, usa a demonstração abaixo.";
+    return;
+  }
+  botao.textContent = "Continuar com Google — conferindo o servidor…";
+  /* Consulta pública de estado: não envia nenhum dado da pessoa, só pergunta
+     ao servidor quais formas de login já estão ligadas. */
+  fetch(config.supabaseUrl + "/auth/v1/settings", {
+    headers: { apikey: config.supabaseAnonKey },
+    credentials: "omit",
+    referrerPolicy: "no-referrer"
+  }).then(resposta => resposta.ok ? resposta.json() : Promise.reject(new Error("estado")))
+    .then(estadoServidor => {
+      const googleLigado = !!(estadoServidor && estadoServidor.external &&
+        estadoServidor.external.google === true);
+      if (googleLigado) {
+        botao.textContent = "Continuar com Google — quase lá";
+        if (msg) msg.textContent =
+          "O servidor já reconhece o login com Google. Estamos ligando a entrada no aplicativo.";
+      } else {
+        botao.textContent = "Continuar com Google — em configuração";
+        if (msg) msg.textContent =
+          "Servidor criado e respondendo. Falta ligar o login com Google nele; por enquanto, usa a demonstração abaixo.";
+      }
+    })
+    .catch(() => {
+      botao.textContent = "Continuar com Google — em configuração";
+      if (msg) msg.textContent =
+        "Não consegui falar com o servidor agora. A demonstração abaixo continua funcionando neste aparelho.";
+    });
+})();
+
 desenharTudo();
 
 if ("serviceWorker" in navigator) {

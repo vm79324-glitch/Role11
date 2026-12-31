@@ -54,6 +54,9 @@ input,select{background:#0e1836;color:var(--texto);border:1px solid var(--borda)
   padding:.7rem 1.1rem;border-radius:.7rem}
 .botao-secundario{background:transparent;color:var(--texto);border:1px solid var(--rosa);border-radius:.7rem;
   padding:.7rem 1rem;font-weight:700;cursor:pointer}
+.botao-google{background:#f2f5ff;color:#0b1226;border:0;border-radius:.7rem;padding:.8rem 1rem;
+  font-weight:800;font-size:1rem;width:100%}
+.botao-google:disabled{opacity:.55;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--ambar);outline-offset:2px}
 footer{text-align:center;color:var(--suave);padding:1.6rem 1rem 2.4rem}
 @media (max-width:480px){.topo h1{font-size:2.1rem}}
