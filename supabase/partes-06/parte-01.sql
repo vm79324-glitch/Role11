@@ -1,7 +1,9 @@
--- Bora, Uruguaiana! — 06: dados reais, lugares e interesses
--- Preparado em 2026-12-31. Aplicar DEPOIS do 04 (endurecimento, já aplicado
--- e conferido) e do 05 (idade mínima 14+). Aditivo, transacional e
--- idempotente: não apaga tabela nem dado real.
+-- Bora, Uruguaiana! — 06: dados reais, lugares e interesses (REVISADO)
+-- Aplicar no SQL Editor do Supabase DEPOIS do 05 corrigido (idade
+-- mínima 14+, faixa etária sem data de nascimento) e ANTES do 07.
+-- Aditivo, transacional e idempotente: não apaga tabela nem dado real.
+-- Não depende de birth_date nem de coluna que o 05 não tenha criado:
+-- age_rating/has_alcohol são garantidos aqui também, por segurança.
 --
 -- Por que existe (achados da leitura pública em 2026-12-31):
 --   * events/businesses já respondem ao visitante (vazios por enquanto);
@@ -9,10 +11,31 @@
 --     kind/photo_url — ponto turístico real não aparecia no app;
 --   * event_interests não tinha kind ('vou' x 'interesse');
 --   * não havia interesse em lugar nem contagem pública de lugares.
--- O cliente já lê tudo isto com fallback honesto: antes deste SQL, lugares
--- reais ficam fora e a tela mostra exemplos rotulados.
+-- O cliente já lê tudo isto com fallback honesto: antes deste SQL,
+-- lugares reais ficam fora e a tela mostra exemplos rotulados.
+-- Interesse exige can_participate() do 05 (conta ativa + faixa
+-- declarada + responsável se 14-17); sem o 05, cai para
+-- is_active_user() do 04 — mas a ordem certa é 05 -> 06 -> 07.
 
 begin;
+
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
+
+-- 0. Expressão de participação (05) com fallback para o 04 -----------------
+-- Guardada em GUC local para as políticas dinâmicas abaixo.
+do $$
+begin
+  if exists (select 1 from pg_proc p
+              join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname = 'can_participate'
+               and p.pronargs = 0) then
+    perform set_config('bora.participa', 'public.can_participate()', true);
+  else
+    raise notice 'can_participate() ausente (05 nao aplicado?): usando is_active_user().';
+    perform set_config('bora.participa', 'public.is_active_user()', true);
+  end if;
+end $$;
 
 -- 1. Lugares: colunas do app + leitura pública só do publicado ------------
 do $$
@@ -25,7 +48,9 @@ begin
       add column if not exists location_text text not null default '',
       add column if not exists kind text not null default 'turismo',
       add column if not exists photo_url text,
-      add column if not exists status text not null default 'draft';
+      add column if not exists status text not null default 'draft',
+      add column if not exists age_rating smallint not null default 0,
+      add column if not exists has_alcohol boolean not null default false;
     -- Backfill a partir das colunas antigas, só onde estiver vazio.
     if exists (select 1 from information_schema.columns
                 where table_schema = 'public' and table_name = 'places'
@@ -40,7 +65,7 @@ begin
     end if;
     update public.places
        set kind = case when kind in ('turismo', 'arredores') then kind else 'turismo' end,
-           status = case when status in ('draft', 'published', 'approved', 'removed')
+           status = case when status::text in ('draft', 'published', 'approved', 'removed')
                          then status else 'draft' end;
     if not exists (select 1 from pg_constraint
                     where conname = 'places_kind_check'
@@ -55,62 +80,3 @@ begin
         check (photo_url is null or photo_url ~ '^https://');
     end if;
 
-    alter table public.places enable row level security;
-    -- Leitura pública sem telefone/colunas sensíveis: só colunas seguras
-    -- que existirem. Escrita continua só do administrador (curadoria).
-    begin
-      select string_agg(quote_ident(column_name), ', ' order by ordinal_position)
-        into v_cols
-        from information_schema.columns
-       where table_schema = 'public' and table_name = 'places'
-         and column_name in ('id', 'name', 'cat', 'area', 'note', 'tag',
-                             'address', 'detail', 'location_text', 'kind',
-                             'photo_url', 'status', 'age_rating', 'has_alcohol',
-                             'lat', 'lng', 'created_at', 'updated_at');
-      execute format('revoke all on table public.places from public, anon, authenticated');
-      execute format('grant select (%s) on public.places to anon, authenticated', v_cols);
-      execute format('grant insert, update, delete on public.places to authenticated');
-    end;
-    drop policy if exists places_read on public.places;
-    create policy places_read on public.places
-      for select to anon, authenticated
-      using (status::text in ('published', 'approved') or public.is_admin());
-    drop policy if exists places_write_admin on public.places;
-    create policy places_write_admin on public.places
-      for insert to authenticated with check (public.is_admin());
-    drop policy if exists places_update_admin on public.places;
-    create policy places_update_admin on public.places
-      for update to authenticated
-      using (public.is_admin()) with check (public.is_admin());
-    drop policy if exists places_delete_admin on public.places;
-    create policy places_delete_admin on public.places
-      for delete to authenticated using (public.is_admin());
-  end if;
-end $$;
-
--- 2. Interesse em rolê: distinguir "vou ir" de "tenho interesse" ----------
-do $$
-begin
-  if to_regclass('public.event_interests') is not null then
-    alter table public.event_interests
-      add column if not exists kind text not null default 'interesse';
-    update public.event_interests
-       set kind = 'interesse' where kind not in ('vou', 'interesse');
-    if not exists (select 1 from pg_constraint
-                    where conname = 'event_interests_kind_check'
-                      and conrelid = 'public.event_interests'::regclass) then
-      alter table public.event_interests add constraint event_interests_kind_check
-        check (kind in ('vou', 'interesse'));
-    end if;
-    -- Uma marca por pessoa/rolê (o cliente usa upsert). Só cria o índice
-    -- único se não houver duplicado; duplicado é dado para revisar, não
-    -- para apagar em silêncio.
-    if not exists (select 1 from public.event_interests
-                    group by user_id, event_id having count(*) > 1) then
-      create unique index if not exists event_interests_user_event_uidx
-        on public.event_interests (user_id, event_id);
-    else
-      raise notice 'event_interests tem duplicados: indice unico nao criado, revisar.';
-    end if;
-
-    alter table public.event_interests enable row level security;

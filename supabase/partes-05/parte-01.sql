@@ -1,36 +1,65 @@
--- Bora, Uruguaiana! — 05: idade mínima 14 anos
--- Preparado em 2026-12-31, depois da decisão do dono: idade mínima 14 anos.
--- O 04 (endurecimento) já foi aplicado e conferido: este é o próximo passo,
--- antes do 06. Rodar inteiro no SQL Editor do Supabase.
--- Aditivo, transacional e idempotente: não apaga tabela nem dado.
+-- Bora, Uruguaiana! — 05: idade mínima 14 anos (CORRIGIDO)
+-- Aplicar no SQL Editor do Supabase DEPOIS do 04 (endurecimento, já
+-- aplicado e conferido) e ANTES do 06. Aditivo, transacional e
+-- idempotente: não apaga tabela nem dado; rodar de novo não duplica.
+--
+-- Correção da falha ao aplicar a versão anterior
+-- (ERROR 42703: column p.birth_date does not exist, em
+-- public.current_user_age()): existe no banco uma função legada
+-- current_user_age() que lê profiles.birth_date, coluna que NÃO existe
+-- e NÃO será criada. Decisão de privacidade do dono: guardar SÓ a faixa
+-- etária, sem data de nascimento. Este arquivo, nesta ordem:
+--   1. cria as colunas que faltam (age_band, guardian_ack_at,
+--      age_declared_at, account_blocked, age_rating, has_alcohol);
+--   2. REPARA current_user_age() para responder pela faixa etária
+--      ('14-17' -> 14, '18+' -> 18, sem faixa -> null), antes de
+--      qualquer UPDATE/constraint que possa disparar gatilho/política
+--      legada que a chame;
+--   3. normaliza dados existentes e só então põe as travas;
+--   4. funções/policies/gatilhos por faixa.
+-- birth_date nunca é criada nem lida aqui.
 --
 -- Desenho (minimização, LGPD art. 14 + Lei 15.211/2025 ECA Digital):
---   * profiles.age_band guarda SÓ a faixa ('14-17' ou '18+'), nunca a data
---     de nascimento. Menor de 14 não tem faixa válida: não cria conta.
---   * profiles.guardian_ack_at registra quando a ciência do responsável foi
---     declarada (obrigatória para '14-17' antes de publicar/marcar).
+--   * profiles.age_band guarda SÓ a faixa ('14-17' ou '18+'). Menor de
+--     14 não tem faixa válida: não cria conta (barreira no cliente e
+--     vocabulário fechado aqui).
+--   * profiles.guardian_ack_at: ciência do responsável, obrigatória
+--     para '14-17' participar (marcar interesse/publicar).
+--   * profiles.account_blocked: espelho de status='blocked'/
+--     is_active=false, mantido por gatilho nos dois sentidos, para
+--     código legado que lê essa coluna. A fonte de verdade continua
+--     sendo status/is_active (04); o cliente não escreve nela.
 --   * events/businesses/places.age_rating: 0=Livre, 14, 16, 18.
---     Bebida alcoólica (has_alcohol) e período madrugada forçam 18.
+--     Bebida alcoólica (has_alcohol), período madrugada e empresa da
+--     categoria bar_noite forçam 18.
 --   * Leitura: políticas RESTRICTIVE somam-se às permissivas do 04.
 --     Anônimo e '14-17' só leem age_rating <= 14; '18+' lê tudo;
---     administrador lê tudo. Sem faixa declarada = padrão mais protetivo.
---   * Ninguém se promove de '14-17' para '18+' sozinho (gatilho): a troca
---     exige administrador, até existir verificação de idade confiável.
---     Autodeclaração não basta para conteúdo proibido a menores de 18
---     (ECA Digital, art. 9º, § 1º): o app não oferece esse conteúdo.
+--     administrador lê tudo. Sem faixa declarada = mais protetivo.
+--   * Escrita: ninguém cria/edita conteúdo acima da própria faixa;
+--     participar exige faixa declarada (+ responsável, se 14-17).
+--   * Ninguém se promove de '14-17' para '18+' sozinho (gatilho): a
+--     troca exige administrador, até existir verificação confiável.
 --   * Empresa: conta 'empresa' exige age_band = '18+' (gatilho).
 
 begin;
 
--- 1. Colunas (guardadas por existência da tabela) -------------------------
+set local lock_timeout = '5s';
+set local statement_timeout = '60s';
+
+-- 1. Colunas que faltam (só DDL; nenhum UPDATE ainda) ----------------------
 do $$
 begin
-  if to_regclass('public.profiles') is not null then
-    alter table public.profiles
-      add column if not exists age_band text,
-      add column if not exists guardian_ack_at timestamptz,
-      add column if not exists age_declared_at timestamptz;
+  if to_regclass('public.profiles') is null then
+    raise exception '05 abortado: public.profiles nao existe. Rodar o 04b e reportar.';
   end if;
+  alter table public.profiles
+    add column if not exists account_type text not null default 'pf',
+    add column if not exists status text not null default 'active',
+    add column if not exists is_active boolean not null default true,
+    add column if not exists age_band text,
+    add column if not exists guardian_ack_at timestamptz,
+    add column if not exists age_declared_at timestamptz,
+    add column if not exists account_blocked boolean not null default false;
   if to_regclass('public.events') is not null then
     alter table public.events
       add column if not exists age_rating smallint not null default 14,
@@ -48,91 +77,3 @@ begin
   end if;
 end $$;
 
--- 2. Travas de vocabulário --------------------------------------------------
-do $$
-declare
-  v record;
-begin
-  for v in
-    select * from (values
-      ('profiles',   'profiles_age_band_check',
-       'age_band is null or age_band in (''14-17'', ''18+'')'),
-      ('events',     'events_age_rating_check',
-       'age_rating in (0, 14, 16, 18)'),
-      ('businesses', 'businesses_age_rating_check',
-       'age_rating in (0, 14, 16, 18)'),
-      ('places',     'places_age_rating_check',
-       'age_rating in (0, 14, 16, 18)'),
-      ('events',     'events_alcohol_age_check',
-       'not has_alcohol or age_rating = 18'),
-      ('businesses', 'businesses_alcohol_age_check',
-       'not has_alcohol or age_rating = 18'),
-      ('places',     'places_alcohol_age_check',
-       'not has_alcohol or age_rating = 18')
-    ) as t(tabela, trava, regra)
-  loop
-    if to_regclass('public.' || v.tabela) is not null
-       and not exists (select 1 from pg_constraint
-                        where conname = v.trava
-                          and conrelid = ('public.' || v.tabela)::regclass) then
-      execute format('alter table public.%I add constraint %I check (%s)',
-                     v.tabela, v.trava, v.regra);
-    end if;
-  end loop;
-  -- Madrugada é sempre 18+ (só se a coluna period existir, pós-04).
-  if to_regclass('public.events') is not null
-     and exists (select 1 from information_schema.columns
-                  where table_schema = 'public' and table_name = 'events'
-                    and column_name = 'period')
-     and not exists (select 1 from pg_constraint
-                      where conname = 'events_madrugada_age_check'
-                        and conrelid = 'public.events'::regclass) then
-    alter table public.events
-      add constraint events_madrugada_age_check
-      check (period <> 'madrugada' or age_rating = 18);
-  end if;
-end $$;
-
--- 3. Funções de faixa -------------------------------------------------------
-create or replace function public.my_age_band()
-returns text
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select p.age_band from public.profiles p where p.id = auth.uid()
-$$;
-
-create or replace function public.can_see_age_rating(p_rating smallint)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(p_rating, 14) <= 14
-      or public.my_age_band() = '18+'
-      or public.is_admin()
-$$;
-
-revoke execute on function public.my_age_band() from public, anon;
-revoke execute on function public.can_see_age_rating(smallint) from public, anon;
-grant execute on function public.my_age_band() to authenticated;
-grant execute on function public.can_see_age_rating(smallint) to authenticated;
-
--- 4. Políticas restritivas de leitura por idade -----------------------------
--- RESTRICTIVE: somam-se (AND) às políticas permissivas do 04, sem precisar
--- recriá-las. Anônimo não executa can_see_age_rating: a regra dele é direta.
-do $$
-declare
-  v_tbl text;
-begin
-  foreach v_tbl in array array['events', 'businesses', 'places'] loop
-    if to_regclass('public.' || v_tbl) is not null then
-      execute format('drop policy if exists %I on public.%I',
-                     v_tbl || '_age_gate_anon', v_tbl);
-      execute format(
-        'create policy %I on public.%I as restrictive for select '
-        'to anon using (age_rating <= 14)',
-        v_tbl || '_age_gate_anon', v_tbl);
