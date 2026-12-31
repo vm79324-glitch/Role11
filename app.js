@@ -1,8 +1,9 @@
 "use strict";
 
 /* Bora, Uruguaiana! — versão inicial instalável (PWA).
-   Demonstração local: dados de exemplo rotulados, estado guardado só neste
-   aparelho (localStorage). Sem login, sem senha e sem cobrança nesta etapa. */
+   Rolês, estabelecimentos e contagens de exemplo rotulados, estado local
+   guardado neste aparelho (localStorage) e login com Google ligado mais
+   abaixo. Sem senha própria e sem cobrança nesta etapa. */
 
 const TIPOS = {
   esporte: "Esporte", jovens: "Jovens", rimas: "Rimas e música",
@@ -547,46 +548,89 @@ function itemAdmin(titulo, detalhe, botoes) {
 function botaoAdmin(acao, id, rotulo) {
   return `<button type="button" data-admin-acao="${escapar(acao)}" data-admin-id="${escapar(id)}">${escapar(rotulo)}</button>`;
 }
-async function carregarAdmin() {
-  if (!souAdmin) return;
-  const msg = document.getElementById("admin-msg");
-  try {
-    const [usuarios, denuncias, empresas, eventos] = await Promise.all([
-      chamarBackend("/rest/v1/profiles?select=id,display_name,account_type,status,created_at&order=created_at.desc&limit=50", { autenticado: true }),
-      chamarBackend("/rest/v1/reports?select=id,target_type,target_id,reason,details,status,created_at&status=in.(open,reviewing)&order=created_at.desc&limit=50", { autenticado: true }),
-      chamarBackend("/rest/v1/businesses?select=id,name,category,neighborhood,status,created_at&status=eq.pending&order=created_at.desc&limit=50", { autenticado: true }),
-      chamarBackend("/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50", { autenticado: true })
-    ]);
-    document.getElementById("admin-usuarios").innerHTML = usuarios.length ? usuarios.map(u =>
+/* Cada lista do administrador carrega separada: se uma falhar (por exemplo,
+   uma tabela ainda sendo aplicada no servidor), as outras continuam na tela
+   e só a lista com problema mostra o aviso. */
+const SECOES_ADMIN = [
+  { id: "admin-usuarios", nome: "usuários",
+    caminho: "/rest/v1/profiles?select=id,display_name,account_type,status,created_at&order=created_at.desc&limit=50",
+    vazio: "Nenhum usuário ainda.",
+    desenhar: usuarios => usuarios.map(u =>
       itemAdmin(u.display_name || "Sem nome",
         (u.account_type === "empresa" ? "Empresa" : "Pessoa física") + " · " +
           (u.status === "blocked" ? "bloqueado" : "ativo"),
         u.id === sessaoAtual.user.id ? "" :
           (u.status === "blocked" ? botaoAdmin("desbloquear", u.id, "Desbloquear")
                                   : botaoAdmin("bloquear", u.id, "Bloquear")))
-    ).join("") : "<p class='meta'>Nenhum usuário ainda.</p>";
-    document.getElementById("admin-denuncias").innerHTML = denuncias.length ? denuncias.map(d =>
-      itemAdmin("Denúncia: " + d.reason,
-        d.target_type + " · " + (d.details || "sem detalhes") + " · " + d.status,
+    ).join("") },
+  { id: "admin-denuncias", nome: "denúncias",
+    caminho: "/rest/v1/reports?select=id,target_type,target_id,reason,details,status,created_at&status=in.(open,reviewing)&order=created_at.desc&limit=50",
+    vazio: "Nenhuma denúncia aberta.",
+    desenhar: denuncias => denuncias.map(d =>
+      itemAdmin("Denúncia: " + (d.reason || "sem motivo"),
+        [d.target_type, d.details || "sem detalhes", d.status].filter(Boolean).join(" · "),
         botaoAdmin("denuncia-resolver", d.id, "Resolver") +
         botaoAdmin("denuncia-descartar", d.id, "Descartar"))
-    ).join("") : "<p class='meta'>Nenhuma denúncia aberta.</p>";
-    document.getElementById("admin-empresas").innerHTML = empresas.length ? empresas.map(e =>
-      itemAdmin(e.name, [e.category, e.neighborhood].filter(Boolean).join(" · ") || "aguardando revisão",
+    ).join("") },
+  { id: "admin-empresas", nome: "empresas pendentes",
+    caminho: "/rest/v1/businesses?select=id,name,category,neighborhood,status,created_at&status=eq.pending&order=created_at.desc&limit=50",
+    vazio: "Nenhuma empresa pendente.",
+    desenhar: empresas => empresas.map(e =>
+      itemAdmin(e.name || "Empresa sem nome",
+        [e.category, e.neighborhood].filter(Boolean).join(" · ") || "aguardando revisão",
         botaoAdmin("empresa-aprovar", e.id, "Aprovar") +
         botaoAdmin("empresa-recusar", e.id, "Recusar"))
-    ).join("") : "<p class='meta'>Nenhuma empresa pendente.</p>";
-    document.getElementById("admin-conteudo").innerHTML = eventos.length ? eventos.map(ev =>
-      itemAdmin(ev.title,
+    ).join("") },
+  { id: "admin-conteudo", nome: "conteúdo",
+    caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
+    vazio: "Nenhum rolê ou evento no servidor ainda.",
+    desenhar: eventos => eventos.map(ev =>
+      itemAdmin(ev.title || "Rolê sem título",
         [TIPOS[ev.category] || ev.category, PERIODOS[ev.period] || ev.period,
          ev.location_text, ev.status].filter(Boolean).join(" · "),
         ev.status === "removed" ? "" : botaoAdmin("evento-remover", ev.id, "Remover"))
-    ).join("") : "<p class='meta'>Nenhum rolê ou evento no servidor ainda.</p>";
-    if (msg) msg.textContent = "Listas atualizadas do servidor.";
-  } catch (e) {
-    if (msg) msg.textContent = tabelaAusente(e)
-      ? "Tu é o administrador, mas as tabelas do servidor ainda estão sendo aplicadas. Tenta atualizar em alguns minutos."
-      : "Não consegui carregar as listas do administrador agora. Tenta atualizar.";
+    ).join("") }
+];
+let carregandoAdmin = false;
+async function carregarAdmin() {
+  if (!souAdmin || carregandoAdmin) return;
+  carregandoAdmin = true;
+  const msg = document.getElementById("admin-msg");
+  const atualizar = document.getElementById("admin-atualizar");
+  if (atualizar) atualizar.disabled = true;
+  if (msg) msg.textContent = "Atualizando as listas…";
+  try {
+    const resultados = await Promise.allSettled(
+      SECOES_ADMIN.map(secao => chamarBackend(secao.caminho, { autenticado: true })));
+    const falhas = [];
+    resultados.forEach((resultado, indice) => {
+      const secao = SECOES_ADMIN[indice];
+      const elemento = document.getElementById(secao.id);
+      if (!elemento) return;
+      if (resultado.status === "fulfilled" && Array.isArray(resultado.value)) {
+        elemento.innerHTML = resultado.value.length
+          ? secao.desenhar(resultado.value)
+          : "<p class='meta'>" + escapar(secao.vazio) + "</p>";
+      } else {
+        falhas.push(secao.nome);
+        elemento.innerHTML = "<p class='meta'>" + escapar(
+          resultado.status === "rejected" && tabelaAusente(resultado.reason)
+            ? "Esta lista ainda está sendo preparada no servidor. Tenta atualizar em alguns minutos."
+            : "Não consegui carregar esta lista agora. Tenta atualizar; as outras listas não são afetadas."
+        ) + "</p>";
+      }
+    });
+    if (msg) {
+      if (!falhas.length) msg.textContent = "Listas atualizadas do servidor.";
+      else if (falhas.length === SECOES_ADMIN.length)
+        msg.textContent = "Não consegui carregar as listas agora. Confere tua conexão e tenta atualizar.";
+      else
+        msg.textContent = "Atualizei o que deu certo, mas a lista de " +
+          falhas.join(", ") + " não carregou desta vez. Tenta atualizar de novo.";
+    }
+  } finally {
+    carregandoAdmin = false;
+    if (atualizar) atualizar.disabled = false;
   }
 }
 const ACOES_ADMIN = {

@@ -17,13 +17,15 @@ Tudo organizado por dia, noite e madrugada, com visual jovem e fácil de usar no
 
 ## Estado do projeto
 
-Primeira versão instalável (PWA) em construção. Nesta etapa os rolês, estabelecimentos e contagens são exemplos rotulados, nada é cobrado e nenhum dado sai do aparelho. Login seguro, dados reais e pagamento entram nas próximas etapas.
+Primeira versão instalável (PWA) em construção e em etapa de teste. Nesta etapa os rolês, estabelecimentos e contagens são exemplos rotulados e nada é cobrado: anunciar por R$ 5 e a mensalidade de empresa ainda são demonstração, sem Pix real. O login com Google já funciona para contas autorizadas nesta etapa de teste; dados reais de rolês e pagamento entram nas próximas etapas.
 
 ## Privacidade e segurança nesta etapa
 
-- Nenhuma senha, documento ou pagamento é pedido.
-- O e-mail digitado na tela de conta é conferido, mas não fica guardado.
+- Nenhuma senha própria, documento ou pagamento é pedido.
+- Entrar com Google usa nome e e-mail da conta Google só para criar e reconhecer a conta no aplicativo.
+- O e-mail digitado no formulário local da tela de conta é conferido, mas não fica guardado.
 - Marcações, anúncios de exemplo e nome salvo ficam só no aparelho e podem ser apagados no próprio aplicativo, na seção “Privacidade e segurança”.
+- Regras completas: [Política de privacidade](privacidade.html) e [Termos e regras](termos.html).
 - Nenhuma senha, chave ou segredo fica neste repositório. Para relatar um problema, veja [SECURITY.md](SECURITY.md).
 
 ## Como testar
