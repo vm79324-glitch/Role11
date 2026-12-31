@@ -11,60 +11,72 @@ const TIPOS = {
   noite: "Comida e noite"
 };
 const PERIODOS = { dia: "Dia", noite: "Noite", madrugada: "Madrugada" };
+/* Idade mínima 14 anos (decisão do dono). Classificação por conteúdo:
+   0=Livre, 14, 16, 18. Faixa declarada: "14-17" ou "18+" (sem data de
+   nascimento). Sem declaração, vale o padrão mais protetivo: só Livre/14+. */
+const IDADES = { 0: "Livre", 14: "14+", 16: "16+", 18: "18+" };
+function idadeSegura(valor) {
+  const n = Number(valor);
+  return [0, 14, 16, 18].includes(n) ? n : 14;
+}
+function seloIdade(idade) {
+  const n = idadeSegura(idade);
+  return `<span class="etiqueta idade-${n}" aria-label="Classificação etária: ${IDADES[n]}">${IDADES[n]}</span>`;
+}
 
 /* Rolês de EXEMPLO (contagens também são exemplos). */
 const ROLES_EXEMPLO = [
   { id: "bike", titulo: "Passeio de bicicleta", tipo: "esporte", periodo: "dia",
-    local: "Saída da Praça Barão do Rio Branco (exemplo)", horario: "domingo, 8h",
+    local: "Saída da Praça Barão do Rio Branco (exemplo)", horario: "domingo, 8h", idade: 0,
     vao: 18, interesse: 26 },
   { id: "jovens", titulo: "Encontro de jovens", tipo: "jovens", periodo: "noite",
-    local: "Parcão (exemplo)", horario: "sexta, 19h", vao: 32, interesse: 41 },
+    local: "Parcão (exemplo)", horario: "sexta, 19h", idade: 14, vao: 32, interesse: 41 },
   { id: "rimas", titulo: "Encontro de rimas", tipo: "rimas", periodo: "noite",
-    local: "Praça Barão do Rio Branco (exemplo)", horario: "sábado, 20h",
+    local: "Praça Barão do Rio Branco (exemplo)", horario: "sábado, 20h", idade: 14,
     vao: 23, interesse: 35 },
   { id: "curso", titulo: "Curso de qualificação", tipo: "cursos", periodo: "dia",
-    local: "Centro (exemplo)", horario: "segunda a sexta, 14h", vao: 12, interesse: 30 },
+    local: "Centro (exemplo)", horario: "segunda a sexta, 14h", idade: 14, vao: 12, interesse: 30 },
   { id: "teatro", titulo: "Palestra no Teatro Rosalina", tipo: "cultura", periodo: "noite",
-    local: "Teatro Municipal Rosalina Pandolfo Lisboa (exemplo)", horario: "quinta, 19h30",
+    local: "Teatro Municipal Rosalina Pandolfo Lisboa (exemplo)", horario: "quinta, 19h30", idade: 0,
     vao: 45, interesse: 58 },
   { id: "caminhada", titulo: "Caminhada no Parcão", tipo: "natureza", periodo: "dia",
-    local: "Parcão (exemplo)", horario: "sábado, 7h30", vao: 9, interesse: 14 },
+    local: "Parcão (exemplo)", horario: "sábado, 7h30", idade: 0, vao: 9, interesse: 14 },
   { id: "violao", titulo: "Roda de violão e mate", tipo: "rimas", periodo: "madrugada",
-    local: "Orla do Rio Uruguai (exemplo)", horario: "sábado, 0h30", vao: 7, interesse: 11 },
+    local: "Orla do Rio Uruguai (exemplo)", horario: "sábado, 0h30", idade: 18, vao: 7, interesse: 11 },
   { id: "feira", titulo: "Feira de artesanato", tipo: "cultura", periodo: "dia",
-    local: "Praça Barão do Rio Branco (exemplo)", horario: "domingo, 10h",
+    local: "Praça Barão do Rio Branco (exemplo)", horario: "domingo, 10h", idade: 0,
     vao: 27, interesse: 39 }
 ];
 
 /* Estabelecimentos de EXEMPLO, sem nome real, endereço ou horário real. */
 const ESTABELECIMENTOS_EXEMPLO = [
-  { nome: "Cafeteria (exemplo)", periodo: "dia", detalhe: "Café e lanches durante o dia.",
+  { nome: "Cafeteria (exemplo)", periodo: "dia", idade: 0, detalhe: "Café e lanches durante o dia.",
     horario: "Horário de exemplo: 8h às 18h" },
-  { nome: "Loja do Centro (exemplo)", periodo: "dia", detalhe: "Comércio em horário comercial.",
+  { nome: "Loja do Centro (exemplo)", periodo: "dia", idade: 0, detalhe: "Comércio em horário comercial.",
     horario: "Horário de exemplo: 9h às 18h" },
-  { nome: "Restaurante (exemplo)", periodo: "noite", detalhe: "Jantar e encontro com a galera.",
+  { nome: "Restaurante (exemplo)", periodo: "noite", idade: 0, detalhe: "Jantar e encontro com a galera.",
     horario: "Horário de exemplo: 18h às 23h" },
-  { nome: "Bar com música (exemplo)", periodo: "noite", detalhe: "Música ao vivo à noite.",
+  { nome: "Bar com música (exemplo)", periodo: "noite", idade: 18, detalhe: "Música ao vivo à noite, com bebida alcoólica. Só para maiores de 18 anos.",
     horario: "Horário de exemplo: 19h à 0h" },
-  { nome: "Lanchonete da madrugada (exemplo)", periodo: "madrugada",
+  { nome: "Lanchonete da madrugada (exemplo)", periodo: "madrugada", idade: 18,
     detalhe: "Lanche depois do rolê.", horario: "Horário de exemplo: 0h às 5h" }
 ];
 
 /* Pontos turísticos reais da cidade (sem foto até confirmar uma foto do
    lugar exato com uso liberado). Contagens de exemplo. */
 const TURISMO = [
-  { id: "praca", nome: "Praça Barão do Rio Branco", detalhe: "O coração do Centro, ponto de encontro da cidade.", vao: 54, interesse: 80 },
-  { id: "parcao", nome: "Parcão", detalhe: "Parque para caminhada, esporte e mate com a galera.", vao: 38, interesse: 52 },
-  { id: "ponte", nome: "Ponte Internacional", detalhe: "A ponte sobre o Rio Uruguai, ligando Uruguaiana a Paso de los Libres.", vao: 61, interesse: 90 },
-  { id: "orla", nome: "Orla do Rio Uruguai", detalhe: "Pôr do sol na beira do rio.", vao: 47, interesse: 73 },
-  { id: "teatro-rosalina", nome: "Teatro Municipal Rosalina Pandolfo Lisboa", detalhe: "Palco de peças, palestras e formaturas da cidade.", vao: 22, interesse: 34 },
-  { id: "catedral", nome: "Catedral Sant'Ana", detalhe: "Marco histórico e religioso no Centro.", vao: 15, interesse: 21 }
+  { id: "praca", nome: "Praça Barão do Rio Branco", idade: 0, detalhe: "O coração do Centro, ponto de encontro da cidade.", vao: 54, interesse: 80 },
+  { id: "parcao", nome: "Parcão", idade: 0, detalhe: "Parque para caminhada, esporte e mate com a galera.", vao: 38, interesse: 52 },
+  { id: "ponte", nome: "Ponte Internacional", idade: 0, detalhe: "A ponte sobre o Rio Uruguai, ligando Uruguaiana a Paso de los Libres.", vao: 61, interesse: 90 },
+  { id: "orla", nome: "Orla do Rio Uruguai", idade: 0, detalhe: "Pôr do sol na beira do rio.", vao: 47, interesse: 73 },
+  { id: "teatro-rosalina", nome: "Teatro Municipal Rosalina Pandolfo Lisboa", idade: 0, detalhe: "Palco de peças, palestras e formaturas da cidade.", vao: 22, interesse: 34 },
+  { id: "catedral", nome: "Catedral Sant'Ana", idade: 0, detalhe: "Marco histórico e religioso no Centro.", vao: 15, interesse: 21 }
 ];
 const ARREDORES = [
-  { id: "sossego", nome: "Bodega Sossego", detalhe: "Vinícola nos arredores de Uruguaiana; visita e degustação com agendamento.", vao: 13, interesse: 29 },
-  { id: "libres", nome: "Paso de los Libres", detalhe: "A cidade argentina do outro lado da ponte.", vao: 44, interesse: 66 },
-  { id: "sanchuri", nome: "Barragem Sanchuri", detalhe: "Passeio de natureza nos arredores da cidade.", vao: 10, interesse: 18 },
-  { id: "formosa", nome: "Praia da Formosa", detalhe: "Banho de rio nos dias de calor.", vao: 19, interesse: 31 }
+  { id: "sossego", nome: "Bodega Sossego", idade: 18, detalhe: "Vinícola nos arredores de Uruguaiana; degustação de vinho só para maiores de 18 anos, com agendamento.", vao: 13, interesse: 29 },
+  { id: "libres", nome: "Paso de los Libres", idade: 0, detalhe: "A cidade argentina do outro lado da ponte.", vao: 44, interesse: 66 },
+  { id: "sanchuri", nome: "Barragem Sanchuri", idade: 0, detalhe: "Passeio de natureza nos arredores da cidade.", vao: 10, interesse: 18 },
+  { id: "formosa", nome: "Praia da Formosa", idade: 0, detalhe: "Banho de rio nos dias de calor.", vao: 19, interesse: 31 }
 ];
 
 const CHAVE_ESTADO = "bora-uruguaiana-v1";
@@ -94,10 +106,11 @@ function anuncioSeguro(bruto) {
   if (!Object.prototype.hasOwnProperty.call(TIPOS, bruto.tipo)) return null;
   if (!Object.prototype.hasOwnProperty.call(PERIODOS, bruto.periodo)) return null;
   return { id, titulo, local, horario, tipo: bruto.tipo, periodo: bruto.periodo,
+           idade: idadeSegura(bruto.idade),
            vao: contagemSegura(bruto.vao), interesse: contagemSegura(bruto.interesse) };
 }
 function estadoSeguro(bruto) {
-  const limpo = { marcas: {}, anuncios: [], conta: null };
+  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false };
   if (!bruto || typeof bruto !== "object") return limpo;
   if (bruto.marcas && typeof bruto.marcas === "object") {
     for (const [id, marca] of Object.entries(bruto.marcas)) {
@@ -112,12 +125,14 @@ function estadoSeguro(bruto) {
       if (limpo.anuncios.length >= MAX_ANUNCIOS_LOCAIS) break;
     }
   }
+  if (bruto.faixa === "14-17" || bruto.faixa === "18+") limpo.faixa = bruto.faixa;
+  limpo.responsavel = bruto.responsavel === true;
   if (bruto.conta && typeof bruto.conta === "object") {
     const tipo = bruto.conta.tipo === "empresa" ? "empresa" : "pf";
     const nome = textoLimpo(bruto.conta.nome, 60);
     /* O e-mail não é guardado nesta etapa (minimização de dados). */
     if (nome.length >= 2) {
-      limpo.conta = { tipo, nome,
+      limpo.conta = { tipo, nome, faixa: limpo.faixa,
         estabelecimento: textoLimpo(bruto.conta.estabelecimento, 80),
         horarios: textoLimpo(bruto.conta.horarios, 120) };
     }
@@ -133,6 +148,11 @@ function salvarEstado(estado) {
   catch (e) { /* sem armazenamento */ }
 }
 let estado = lerEstado();
+/* Quem declarou 18+ vê tudo; 14-17 e quem não declarou só veem Livre/14+.
+   Como a faixa não distingue 14 de 17, 16+ também fica oculto por proteção. */
+function podeVerIdade(idade) {
+  return estado.faixa === "18+" || idadeSegura(idade) <= 14;
+}
 
 /* Filtro de palavrões e abuso básico desta etapa (a moderação de verdade,
    no servidor, entra com o backend). Compara sem acento e desfaz truques
@@ -181,13 +201,14 @@ let filtroTipo = "todos";
 
 function desenharRoles() {
   const todos = ROLES_EXEMPLO.concat(estado.anuncios);
-  const visiveis = todos.filter(r =>
+  const visiveis = todos.filter(r => podeVerIdade(r.idade) &&
     (filtroPeriodo === "todos" || r.periodo === filtroPeriodo) &&
     (filtroTipo === "todos" || r.tipo === filtroTipo));
   document.getElementById("lista-roles").innerHTML = visiveis.map(r => `
     <article class="cartao">
       <span class="etiqueta cat-${escapar(r.tipo)}">${escapar(TIPOS[r.tipo] || "")}</span>
       <span class="etiqueta periodo-${escapar(r.periodo)}">${escapar(PERIODOS[r.periodo] || "")}</span>
+      ${seloIdade(r.idade)}
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
@@ -199,9 +220,9 @@ function desenharRoles() {
 function desenharEstabelecimentos() {
   for (const periodo of ["dia", "noite", "madrugada"]) {
     document.getElementById("estab-" + periodo).innerHTML =
-      ESTABELECIMENTOS_EXEMPLO.filter(e => e.periodo === periodo).map(e => `
+      ESTABELECIMENTOS_EXEMPLO.filter(e => e.periodo === periodo && podeVerIdade(e.idade)).map(e => `
         <article class="cartao">
-          <h4>${escapar(e.nome)}</h4>
+          <h4>${escapar(e.nome)} ${seloIdade(e.idade)}</h4>
           <p class="meta">${escapar(e.detalhe)}</p>
           <p class="meta">${escapar(e.horario)}</p>
         </article>`).join("");
@@ -209,10 +230,10 @@ function desenharEstabelecimentos() {
 }
 
 function desenharLugares(elementoId, lugares) {
-  document.getElementById(elementoId).innerHTML = lugares.map(l => `
+  document.getElementById(elementoId).innerHTML = lugares.filter(l => podeVerIdade(l.idade)).map(l => `
     <article class="cartao">
       <div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>
-      <h3>${escapar(l.nome)}</h3>
+      <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${botoes(l.id, l.vao, l.interesse)}
     </article>`).join("");
@@ -279,11 +300,19 @@ document.getElementById("form-anuncio").addEventListener("submit", evento => {
     msg.textContent = "Não coloca telefone, documento, e-mail ou link no anúncio. Usa só o nome do lugar e o horário.";
     return;
   }
+  let idadeAnuncio = idadeSegura(dados.get("idade"));
+  if (dados.get("bebida")) idadeAnuncio = 18;
+  if (String(dados.get("periodo")) === "madrugada") idadeAnuncio = Math.max(idadeAnuncio, 18);
+  if (estado.faixa !== "18+" && idadeAnuncio > 14) {
+    msg.textContent = "Rolê 16+/18+, de madrugada ou com bebida só pode ser anunciado por quem tem 18 anos ou mais. Declara tua faixa etária na seção Conta.";
+    return;
+  }
   const anuncio = anuncioSeguro({
     id: "anuncio-" + Date.now(),
     titulo,
     tipo: String(dados.get("tipo")),
     periodo: String(dados.get("periodo")),
+    idade: idadeAnuncio,
     local: local + " (anúncio de exemplo)",
     horario,
     vao: 0, interesse: 0
@@ -318,6 +347,8 @@ document.getElementById("form-conta").addEventListener("submit", evento => {
     msg.textContent = "Confere o e-mail e tenta de novo.";
     return;
   }
+  const problemaIdade = problemaFaixaEtaria(tipo);
+  if (problemaIdade) { msg.textContent = problemaIdade; return; }
   /* Minimização: o e-mail é conferido, mas não fica guardado nesta etapa. */
   estado.conta = {
     tipo,
@@ -334,11 +365,89 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
   estado = estadoSeguro(null);
   if (typeof encerrarSessaoLocal === "function") encerrarSessaoLocal();
   if (typeof mostrarSessao === "function") mostrarSessao("");
-  try { localStorage.removeItem(CHAVE_ESTADO); } catch (e) { /* sem armazenamento */ }
+  try {
+    localStorage.removeItem(CHAVE_ESTADO);
+    localStorage.removeItem("bora-uruguaiana-faixa-etaria");
+  } catch (e) { /* sem armazenamento */ }
+  document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => { r.checked = false; });
+  const caixaRespApagar = document.getElementById("responsavel-ciencia");
+  if (caixaRespApagar) caixaRespApagar.checked = false;
   desenharTudo();
+  if (typeof atualizarBotaoLogin === "function") atualizarBotaoLogin();
   document.getElementById("privacidade-msg").textContent =
     "Pronto: marcações, anúncios de exemplo, nome salvo e sessão foram apagados deste aparelho.";
 });
+
+/* --- Faixa etária: idade mínima 14 anos ---
+   Só a faixa é guardada neste aparelho (14-17 ou 18+), nunca a data de
+   nascimento. Menor de 14 não cria conta. Adolescente (14-17) precisa da
+   ciência do responsável; empresa só com 18+. A declaração é uma barreira
+   inicial honesta, não uma verificação documental de idade. */
+let googleLigado = false;
+function faixaSelecionada() {
+  const marcado = document.querySelector('input[name="faixa-etaria"]:checked');
+  return marcado ? marcado.value : null;
+}
+function problemaFaixaEtaria(tipoConta) {
+  const faixa = faixaSelecionada() || estado.faixa;
+  if (!faixa) return "Declara tua faixa etária para continuar: o aplicativo é para 14 anos ou mais.";
+  if (faixa === "menor14") return "O Bora, Uruguaiana! é para quem tem 14 anos ou mais, então não dá para criar conta agora.";
+  if (tipoConta === "empresa" && faixa !== "18+")
+    return "Conta de empresa só para quem tem 18 anos ou mais e pode falar pelo estabelecimento.";
+  if (faixa === "14-17") {
+    const caixa = document.getElementById("responsavel-ciencia");
+    if (!estado.responsavel && !(caixa && caixa.checked))
+      return "Marca a caixa confirmando que tua mãe, teu pai ou teu responsável sabe e acompanha teu uso do aplicativo.";
+  }
+  return "";
+}
+function atualizarFaixaEtaria() {
+  const faixa = faixaSelecionada();
+  const caixaResp = document.getElementById("responsavel-caixa");
+  const msg = document.getElementById("idade-msg");
+  if (caixaResp) caixaResp.hidden = faixa !== "14-17";
+  if (faixa === "14-17" || faixa === "18+") {
+    estado.faixa = faixa;
+    const caixa = document.getElementById("responsavel-ciencia");
+    estado.responsavel = faixa === "18+" ? false : !!(caixa && caixa.checked);
+    salvarEstado(estado);
+  }
+  if (msg) {
+    if (faixa === "menor14") msg.textContent = "O aplicativo é para 14 anos ou mais: não dá para criar conta agora. Volta quando fizer 14 anos.";
+    else if (faixa === "14-17") msg.textContent = "Conta de adolescente: conteúdo 16+/18+ (bebida, noite adulta e madrugada) fica escondido para ti, e não há contato privado com adultos no aplicativo.";
+    else if (faixa === "18+") msg.textContent = "Faixa declarada: 18 anos ou mais.";
+    else msg.textContent = "";
+  }
+  desenharTudo();
+  atualizarBotaoLogin();
+}
+function atualizarBotaoLogin() {
+  const botao = document.getElementById("login-google");
+  if (!botao || sessaoAtual) return;
+  if (!googleLigado) return;
+  const problema = problemaFaixaEtaria(tipoContaEscolhido());
+  botao.disabled = !!problema;
+  botao.textContent = "Continuar com Google";
+  const msg = document.getElementById("login-msg");
+  if (msg && !sessaoAtual) msg.textContent = problema ||
+    "Login com Google ligado. Nesta etapa de teste, só contas autorizadas entram.";
+}
+function prepararFaixaEtaria() {
+  document.querySelectorAll('input[name="faixa-etaria"]').forEach(radio => {
+    if (estado.faixa && radio.value === estado.faixa) radio.checked = true;
+    radio.addEventListener("change", atualizarFaixaEtaria);
+  });
+  const caixa = document.getElementById("responsavel-ciencia");
+  if (caixa) {
+    caixa.checked = estado.responsavel === true;
+    caixa.addEventListener("change", atualizarFaixaEtaria);
+  }
+  const caixaResp = document.getElementById("responsavel-caixa");
+  if (caixaResp) caixaResp.hidden = estado.faixa !== "14-17";
+  document.querySelectorAll(".filtro-conta").forEach(botao =>
+    botao.addEventListener("click", () => setTimeout(atualizarBotaoLogin, 0)));
+}
+prepararFaixaEtaria();
 
 /* Backend Supabase Auth (Google) + página de administrador.
    Sem SDK externo para manter a CSP fechada: chamadas REST diretas ao
@@ -450,10 +559,16 @@ function tipoContaEscolhido() {
 async function entrarComGoogle() {
   const msg = document.getElementById("login-msg");
   if (!BACKEND) return;
+  const problema = problemaFaixaEtaria(tipoContaEscolhido());
+  if (problema) { if (msg) msg.textContent = problema; return; }
+  atualizarFaixaEtaria();
   try {
     const pkce = await gerarPkce();
     sessionStorage.setItem(CHAVE_PKCE, pkce.verificador);
     localStorage.setItem(CHAVE_TIPO_CONTA, tipoContaEscolhido());
+    /* Só a faixa vai para a próxima etapa (perfil no servidor quando a
+       coluna existir); data de nascimento nunca é coletada. */
+    localStorage.setItem("bora-uruguaiana-faixa-etaria", estado.faixa || "");
     const parametros = new URLSearchParams({
       provider: "google",
       redirect_to: URL_RETORNO_LOGIN,
@@ -534,8 +649,7 @@ async function sairDaConta() {
   } catch (e) { /* encerra local mesmo se a rede falhar */ }
   encerrarSessaoLocal();
   mostrarSessao("");
-  const botao = document.getElementById("login-google");
-  if (botao) { botao.disabled = false; botao.textContent = "Continuar com Google"; }
+  atualizarBotaoLogin();
   if (msg) msg.textContent = "Tu saiu da conta neste aparelho.";
 }
 
@@ -718,8 +832,8 @@ async function prepararConta() {
       if (e.status === 401 || e.status === 403) {
         encerrarSessaoLocal();
         mostrarSessao("");
-        botao.disabled = false;
-        botao.textContent = "Continuar com Google";
+        googleLigado = true;
+        atualizarBotaoLogin();
         if (msg) msg.textContent = "Tua sessão venceu. Entra com Google de novo.";
         return;
       }
@@ -756,12 +870,10 @@ async function prepararConta() {
   botao.textContent = "Continuar com Google — conferindo o servidor…";
   try {
     const estadoServidor = await chamarBackend("/auth/v1/settings");
-    const googleLigado = !!(estadoServidor && estadoServidor.external &&
+    googleLigado = !!(estadoServidor && estadoServidor.external &&
       estadoServidor.external.google === true);
     if (googleLigado) {
-      botao.disabled = false;
-      botao.textContent = "Continuar com Google";
-      if (msg) msg.textContent = "Login com Google ligado. Nesta etapa de teste, só contas autorizadas entram.";
+      atualizarBotaoLogin();
     } else {
       botao.textContent = "Continuar com Google — em configuração";
       if (msg) msg.textContent = "Falta ligar o login com Google no servidor; por enquanto, usa a demonstração abaixo.";

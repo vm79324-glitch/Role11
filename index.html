@@ -39,6 +39,7 @@
       <li class="cat-natureza">Natureza</li>
       <li class="cat-noite">Comida e noite</li>
     </ul>
+    <p><span class="etiqueta idade-14">14+</span> <strong>Idade mínima: 14 anos.</strong> Quem tem 14 a 17 anos usa com ciência da mãe, do pai ou do responsável, e não vê rolês nem lugares classificados 16+ ou 18+ (bebida, noite adulta e madrugada).</p>
     <p class="aviso">Versão inicial em construção: os rolês, estabelecimentos e contagens desta tela são <strong>exemplos</strong> para mostrar como o aplicativo vai funcionar.</p>
   </section>
 
@@ -60,6 +61,7 @@
       <button type="button" class="filtro-tipo" data-tipo="natureza">Natureza</button>
       <button type="button" class="filtro-tipo" data-tipo="noite">Comida e noite</button>
     </div>
+    <p class="aviso">Cada rolê mostra a classificação: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong> ou <strong>18+</strong>. Sem faixa etária declarada, o aplicativo esconde 16+ e 18+ por proteção.</p>
     <div id="lista-roles"></div>
     <p id="roles-vazio" class="aviso" hidden>Nenhum rolê de exemplo neste filtro. Tenta outro período ou tipo.</p>
   </section>
@@ -122,8 +124,17 @@
       <label>Horário
         <input name="horario" required minlength="3" maxlength="30" placeholder="Ex.: sábado, 19h">
       </label>
+      <label>Classificação etária do rolê
+        <select name="idade">
+          <option value="0">Livre</option>
+          <option value="14" selected>14+</option>
+          <option value="16">16+</option>
+          <option value="18">18+ (bebida, noite adulta ou madrugada)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" name="bebida"> Vai ter bebida alcoólica (classifica como 18+)</label>
       <button type="submit" class="botao-principal">Publicar anúncio — R$ 5</button>
-      <p class="aviso">Demonstração: nenhum pagamento é cobrado nesta versão e nenhum Pix é pedido aqui. O anúncio de exemplo aparece na lista de rolês só neste aparelho. Não coloque telefone, endereço de casa, documento ou link no anúncio.</p>
+      <p class="aviso">Quem tem 14 a 17 anos não anuncia rolê 16+/18+, de madrugada ou com bebida. Demonstração: nenhum pagamento é cobrado nesta versão e nenhum Pix é pedido aqui. O anúncio de exemplo aparece na lista de rolês só neste aparelho. Não coloque telefone, endereço de casa, documento ou link no anúncio.</p>
       <p id="anuncio-msg" role="status"></p>
     </form>
   </section>
@@ -135,9 +146,20 @@
       <button type="button" class="filtro-conta ativo" data-conta="pf">Pessoa física</button>
       <button type="button" class="filtro-conta" data-conta="empresa">Empresa</button>
     </div>
+    <fieldset class="idade-campo">
+      <legend>Tua faixa etária (obrigatório para criar conta)</legend>
+      <p class="meta">O aplicativo é para <strong>14 anos ou mais</strong>. Não pedimos tua data de nascimento: só a faixa, para proteger menores e esconder conteúdo 16+/18+ de quem tem 14 a 17 anos.</p>
+      <label class="check"><input type="radio" name="faixa-etaria" value="menor14"> Tenho menos de 14 anos</label>
+      <label class="check"><input type="radio" name="faixa-etaria" value="14-17"> Tenho de 14 a 17 anos</label>
+      <label class="check"><input type="radio" name="faixa-etaria" value="18+"> Tenho 18 anos ou mais</label>
+      <div id="responsavel-caixa" hidden>
+        <label class="check"><input type="checkbox" id="responsavel-ciencia"> Minha mãe, meu pai ou meu responsável sabe e acompanha meu uso do aplicativo.</label>
+      </div>
+      <p id="idade-msg" role="status"></p>
+    </fieldset>
     <div class="cartao">
       <h3>Entrar com Google</h3>
-      <p class="meta">Entra com tua conta Google, sem criar senha nova para o aplicativo. Antes de entrar, escolhe acima se a conta é de pessoa física ou empresa.</p>
+      <p class="meta">Entra com tua conta Google, sem criar senha nova para o aplicativo. Antes de entrar, escolhe acima se a conta é de pessoa física ou empresa e declara tua faixa etária. Conta de empresa só para quem tem 18 anos ou mais e pode falar pelo estabelecimento.</p>
       <div id="sessao-google" hidden>
         <p><strong id="sessao-nome"></strong></p>
         <p class="meta" id="sessao-email"></p>
@@ -173,6 +195,7 @@
     <h2 id="titulo-privacidade">Privacidade e segurança</h2>
     <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Se tu entrar com Google, o servidor recebe teu nome e e-mail da conta Google para criar tua conta no aplicativo, e a sessão fica guardada neste aparelho para tu não precisar entrar toda hora; usa “Sair da conta” para encerrá-la. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome do formulário local ficam só neste aparelho.</p>
     <p>Se alguém pedir senha, código ou Pix em nome do Bora, Uruguaiana!, desconfia: nesta etapa isso não faz parte do aplicativo.</p>
+    <p><strong>Proteção de adolescentes:</strong> o aplicativo não tem chat nem contato privado entre adultos e menores. Ninguém pode usar o aplicativo para aliciar menor, pedir foto, marcar encontro escondido ou oferecer bebida ou droga a menor de 18 anos. Denúncia envolvendo menor é prioridade máxima na moderação.</p>
     <p>Lê com calma: <a href="privacidade.html">Política de privacidade</a> · <a href="termos.html">Termos e regras</a></p>
     <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
     <p id="privacidade-msg" role="status"></p>

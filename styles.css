@@ -78,3 +78,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .rodape-links{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;justify-content:center;margin-top:.7rem}
 .atalhos a[aria-current="page"]{border-color:var(--ambar);color:var(--ambar)}
 .legal p,.legal li{overflow-wrap:break-word}
+/* Classificação etária e declaração de faixa (idade mínima 14 anos). */
+.idade-0{background:var(--verde)} .idade-14{background:var(--azul)}
+.idade-16{background:var(--ambar)} .idade-18{background:var(--rosa)}
+.idade-campo{border:1px solid var(--borda);border-radius:1rem;padding:1rem;margin:1rem 0;
+  display:grid;gap:.55rem;max-width:30rem}
+.idade-campo legend{font-weight:800;padding:0 .4rem}
+label.check{display:flex;gap:.55rem;align-items:flex-start;font-weight:600;cursor:pointer}
+label.check input{width:1.15rem;height:1.15rem;margin-top:.15rem;flex:none}
