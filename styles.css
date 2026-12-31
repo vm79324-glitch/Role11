@@ -60,3 +60,7 @@ input,select{background:#0e1836;color:var(--texto);border:1px solid var(--borda)
 :focus-visible{outline:3px solid var(--ambar);outline-offset:2px}
 footer{text-align:center;color:var(--suave);padding:1.6rem 1rem 2.4rem}
 @media (max-width:480px){.topo h1{font-size:2.1rem}}
+.botao-google{cursor:pointer}
+#sessao-google{margin:.6rem 0}
+#admin .acoes button{flex:1 1 8rem}
+button:disabled{opacity:.55;cursor:not-allowed}

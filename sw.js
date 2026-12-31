@@ -1,7 +1,7 @@
 "use strict";
 /* Service worker: guarda só a casca do próprio aplicativo para abrir
    offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
-const CACHE = "bora-uruguaiana-v4";
+const CACHE = "bora-uruguaiana-v5";
 const ARQUIVOS = ["./", "index.html", "styles.css", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg"];
 const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 

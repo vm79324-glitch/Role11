@@ -137,8 +137,14 @@
     </div>
     <div class="cartao">
       <h3>Entrar com Google</h3>
-      <p class="meta">O servidor do aplicativo já foi criado. O login de verdade, com a tua conta Google, está <strong>em configuração</strong>. Quando ficar pronto, é por aqui que tu entra — sem criar senha nova para o aplicativo.</p>
-      <button type="button" id="login-google" class="botao-google" disabled>Continuar com Google — em configuração</button>
+      <p class="meta">Entra com tua conta Google, sem criar senha nova para o aplicativo. Antes de entrar, escolhe acima se a conta é de pessoa física ou empresa.</p>
+      <div id="sessao-google" hidden>
+        <p><strong id="sessao-nome"></strong></p>
+        <p class="meta" id="sessao-email"></p>
+        <p class="meta" id="sessao-perfil"></p>
+        <button type="button" id="logout-google" class="botao-secundario">Sair da conta</button>
+      </div>
+      <button type="button" id="login-google" class="botao-google" disabled>Continuar com Google — conferindo o servidor…</button>
       <p id="login-msg" role="status"></p>
     </div>
     <form id="form-conta">
@@ -157,14 +163,14 @@
         </label>
       </div>
       <button type="submit" class="botao-principal">Salvar neste aparelho</button>
-      <p class="aviso">Demonstração local: nada é enviado para servidor nesta versão, o e-mail não fica guardado e nenhuma senha ou documento é pedido aqui. O cadastro de verdade, com login seguro, entra na próxima etapa.</p>
+      <p class="aviso">Este formulário continua sendo demonstração local: nada dele é enviado ao servidor, o e-mail não fica guardado e nenhuma senha ou documento é pedido aqui. A conta de verdade é a entrada com Google acima.</p>
       <p id="conta-msg" role="status"></p>
     </form>
   </section>
 
   <section id="privacidade" aria-labelledby="titulo-privacidade">
     <h2 id="titulo-privacidade">Privacidade e segurança</h2>
-    <p>Nesta versão de demonstração, o aplicativo <strong>não pede senha, documento nem pagamento</strong> e não envia teus dados pessoais para o servidor — ele só pergunta ao servidor se o login com Google já está ligado. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome salvo ficam só neste aparelho.</p>
+    <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Se tu entrar com Google, o servidor recebe teu nome e e-mail da conta Google para criar tua conta no aplicativo, e a sessão fica guardada neste aparelho para tu não precisar entrar toda hora; usa “Sair da conta” para encerrá-la. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome do formulário local ficam só neste aparelho.</p>
     <p>Se alguém pedir senha, código ou Pix em nome do Bora, Uruguaiana!, desconfia: nesta etapa isso não faz parte do aplicativo.</p>
     <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
     <p id="privacidade-msg" role="status"></p>
@@ -176,7 +182,8 @@
        servidor em cada ação. -->
   <section id="admin" aria-labelledby="titulo-admin" hidden>
     <h2 id="titulo-admin">Administrador</h2>
-    <p class="aviso">Área do dono do aplicativo, em preparação. As ações abaixo só funcionam com o servidor ligado e a conta de administrador conectada.</p>
+    <p class="aviso">Área do dono do aplicativo. O servidor confirmou que esta conta é a de administrador; cada ação abaixo é conferida de novo no servidor e fica registrada.</p>
+    <button type="button" id="admin-atualizar" class="botao-secundario">Atualizar listas</button>
     <div class="grade">
       <article class="cartao">
         <h3>Usuários</h3>

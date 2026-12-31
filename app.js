@@ -331,63 +331,403 @@ document.getElementById("form-conta").addEventListener("submit", evento => {
 
 document.getElementById("apagar-dados").addEventListener("click", () => {
   estado = estadoSeguro(null);
+  if (typeof encerrarSessaoLocal === "function") encerrarSessaoLocal();
+  if (typeof mostrarSessao === "function") mostrarSessao("");
   try { localStorage.removeItem(CHAVE_ESTADO); } catch (e) { /* sem armazenamento */ }
   desenharTudo();
   document.getElementById("privacidade-msg").textContent =
-    "Pronto: marcações, anúncios de exemplo e nome salvo foram apagados deste aparelho.";
+    "Pronto: marcações, anúncios de exemplo, nome salvo e sessão foram apagados deste aparelho.";
 });
 
-/* Backend: o projeto no servidor já existe, mas o login com Google só é
-   liberado quando o próprio servidor confirmar que o provedor Google está
-   configurado. Enquanto isso, o botão fica desativado e honesto, e a página
-   de administrador continua oculta. Quando o login abrir, o fluxo será:
-   entrar com Google, perguntar ao servidor se esta conta é a do
-   administrador (função am_i_admin) e só então mostrar a área de ADM.
-   Nenhuma decisão de permissão é tomada no aparelho: bloquear usuário,
-   aprovar empresa e remover conteúdo são ações conferidas no servidor. */
-(function prepararBackend() {
-  const config = window.BORA_BACKEND || {};
-  const configurado =
-    typeof config.supabaseUrl === "string" && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(config.supabaseUrl) &&
-    typeof config.supabaseAnonKey === "string" && config.supabaseAnonKey.length > 20;
+/* Backend Supabase Auth (Google) + página de administrador.
+   Sem SDK externo para manter a CSP fechada: chamadas REST diretas ao
+   projeto, só com URL + chave publishable. Login OAuth com PKCE (verificador
+   guardado só na sessão do navegador), sessão validada antes de usar e
+   renovada pelo refresh token. Nenhuma permissão é decidida no aparelho:
+   perfil, am_i_admin() e ações admin_* são conferidos no servidor (RLS). */
+const BACKEND = (() => {
+  const c = window.BORA_BACKEND || {};
+  const ok = typeof c.supabaseUrl === "string" &&
+    /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(c.supabaseUrl) &&
+    typeof c.supabaseAnonKey === "string" && c.supabaseAnonKey.length > 20;
+  return ok ? { url: c.supabaseUrl, chave: c.supabaseAnonKey } : null;
+})();
+const CHAVE_SESSAO = "bora-uruguaiana-sessao-v1";
+const CHAVE_PKCE = "bora-uruguaiana-pkce";
+const CHAVE_TIPO_CONTA = "bora-uruguaiana-tipo-conta";
+const URL_RETORNO_LOGIN = "https://vm79324-glitch.github.io/Role11/";
+let sessaoAtual = null;
+let perfilAtual = null;
+let souAdmin = false;
+
+function sessaoSegura(bruta) {
+  if (!bruta || typeof bruta !== "object") return null;
+  const access = typeof bruta.access_token === "string" ? bruta.access_token : "";
+  const refresh = typeof bruta.refresh_token === "string" ? bruta.refresh_token : "";
+  const expira = Number(bruta.expires_at);
+  if (access.length < 20 || access.length > 5000 || refresh.length < 10 || refresh.length > 5000) return null;
+  if (!Number.isFinite(expira) || expira <= 0) return null;
+  const usuario = bruta.user && typeof bruta.user === "object" ? bruta.user : {};
+  const meta = usuario.user_metadata && typeof usuario.user_metadata === "object" ? usuario.user_metadata : {};
+  return {
+    access_token: access,
+    refresh_token: refresh,
+    expires_at: Math.floor(expira),
+    user: {
+      id: /^[0-9a-f-]{36}$/i.test(String(usuario.id || "")) ? String(usuario.id) : "",
+      email: textoLimpo(String(usuario.email || ""), 120),
+      nome: textoLimpo(String(meta.full_name || meta.name || ""), 80)
+    }
+  };
+}
+function guardarSessao(sessao) {
+  sessaoAtual = sessaoSegura(sessao);
+  try {
+    if (sessaoAtual) localStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessaoAtual));
+    else localStorage.removeItem(CHAVE_SESSAO);
+  } catch (e) { /* sem armazenamento */ }
+  return sessaoAtual;
+}
+function lerSessao() {
+  try { return sessaoSegura(JSON.parse(localStorage.getItem(CHAVE_SESSAO))); }
+  catch (e) { return null; }
+}
+function encerrarSessaoLocal() {
+  sessaoAtual = null; perfilAtual = null; souAdmin = false;
+  try {
+    localStorage.removeItem(CHAVE_SESSAO);
+    sessionStorage.removeItem(CHAVE_PKCE);
+  } catch (e) { /* sem armazenamento */ }
+  const secaoAdmin = document.getElementById("admin");
+  if (secaoAdmin) secaoAdmin.hidden = true;
+}
+async function chamarBackend(caminho, opcoes) {
+  if (!BACKEND) throw new Error("backend-nao-configurado");
+  const opts = opcoes || {};
+  const cabecalhos = { apikey: BACKEND.chave };
+  if (opts.corpo !== undefined) cabecalhos["Content-Type"] = "application/json";
+  if (opts.autenticado && sessaoAtual) cabecalhos.Authorization = "Bearer " + sessaoAtual.access_token;
+  if (opts.prefer) cabecalhos.Prefer = opts.prefer;
+  const resposta = await fetch(BACKEND.url + caminho, {
+    method: opts.metodo || "GET",
+    headers: cabecalhos,
+    body: opts.corpo !== undefined ? JSON.stringify(opts.corpo) : undefined,
+    credentials: "omit",
+    referrerPolicy: "no-referrer"
+  });
+  const texto = await resposta.text();
+  let dados = null;
+  try { dados = texto ? JSON.parse(texto) : null; } catch (e) { dados = null; }
+  if (!resposta.ok) {
+    const erro = new Error("backend-" + resposta.status);
+    erro.status = resposta.status;
+    erro.codigo = dados && (dados.code || dados.error_code || dados.error) ? String(dados.code || dados.error_code || dados.error) : "";
+    throw erro;
+  }
+  return dados;
+}
+function tabelaAusente(erro) {
+  return erro && (erro.codigo === "PGRST205" || erro.codigo === "PGRST202" ||
+    erro.codigo === "42P01" || erro.codigo === "42883");
+}
+function base64Url(bytes) {
+  let binario = "";
+  bytes.forEach(b => { binario += String.fromCharCode(b); });
+  return btoa(binario).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function gerarPkce() {
+  const aleatorio = new Uint8Array(48);
+  crypto.getRandomValues(aleatorio);
+  const verificador = base64Url(aleatorio);
+  const resumo = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verificador));
+  return { verificador, desafio: base64Url(new Uint8Array(resumo)) };
+}
+function tipoContaEscolhido() {
+  const ativo = document.querySelector(".filtro-conta.ativo");
+  return ativo && ativo.dataset.conta === "empresa" ? "empresa" : "pf";
+}
+async function entrarComGoogle() {
+  const msg = document.getElementById("login-msg");
+  if (!BACKEND) return;
+  try {
+    const pkce = await gerarPkce();
+    sessionStorage.setItem(CHAVE_PKCE, pkce.verificador);
+    localStorage.setItem(CHAVE_TIPO_CONTA, tipoContaEscolhido());
+    const parametros = new URLSearchParams({
+      provider: "google",
+      redirect_to: URL_RETORNO_LOGIN,
+      code_challenge: pkce.desafio,
+      code_challenge_method: "s256"
+    });
+    window.location.assign(BACKEND.url + "/auth/v1/authorize?" + parametros.toString());
+  } catch (e) {
+    if (msg) msg.textContent = "Não consegui iniciar o login com Google neste aparelho. Tenta de novo.";
+  }
+}
+async function trocarCodigoPorSessao(codigo) {
+  const verificador = sessionStorage.getItem(CHAVE_PKCE) || "";
+  sessionStorage.removeItem(CHAVE_PKCE);
+  if (!verificador) throw new Error("pkce-ausente");
+  const dados = await chamarBackend("/auth/v1/token?grant_type=pkce", {
+    metodo: "POST",
+    corpo: { auth_code: codigo, code_verifier: verificador }
+  });
+  return guardarSessao(dados);
+}
+async function renovarSessaoSePreciso() {
+  if (!sessaoAtual) return null;
+  const agora = Math.floor(Date.now() / 1000);
+  if (sessaoAtual.expires_at > agora + 60) return sessaoAtual;
+  const dados = await chamarBackend("/auth/v1/token?grant_type=refresh_token", {
+    metodo: "POST",
+    corpo: { refresh_token: sessaoAtual.refresh_token }
+  });
+  return guardarSessao(dados);
+}
+async function carregarPerfil() {
+  perfilAtual = null;
+  if (!sessaoAtual || !sessaoAtual.user.id) return null;
+  const linhas = await chamarBackend(
+    "/rest/v1/profiles?id=eq." + encodeURIComponent(sessaoAtual.user.id) +
+    "&select=id,account_type,display_name,status&limit=1",
+    { autenticado: true });
+  if (Array.isArray(linhas) && linhas.length) {
+    perfilAtual = linhas[0];
+    return perfilAtual;
+  }
+  /* Se o gatilho do servidor ainda não criou, cria o perfil mínimo com o
+     tipo escolhido antes do login. O servidor continua mandando nas regras. */
+  let tipo = "pf";
+  try { tipo = localStorage.getItem(CHAVE_TIPO_CONTA) === "empresa" ? "empresa" : "pf"; } catch (e) { /* padrão pf */ }
+  const criado = await chamarBackend("/rest/v1/profiles", {
+    metodo: "POST",
+    autenticado: true,
+    prefer: "return=representation",
+    corpo: { id: sessaoAtual.user.id, account_type: tipo, display_name: sessaoAtual.user.nome }
+  });
+  perfilAtual = Array.isArray(criado) && criado.length ? criado[0] : null;
+  return perfilAtual;
+}
+function mostrarSessao(textoPerfil) {
+  const caixa = document.getElementById("sessao-google");
+  const botao = document.getElementById("login-google");
+  if (!caixa || !botao) return;
+  if (sessaoAtual) {
+    caixa.hidden = false;
+    botao.hidden = true;
+    document.getElementById("sessao-nome").textContent =
+      sessaoAtual.user.nome || "Conta Google conectada";
+    document.getElementById("sessao-email").textContent = sessaoAtual.user.email;
+    document.getElementById("sessao-perfil").textContent = textoPerfil || "";
+  } else {
+    caixa.hidden = true;
+    botao.hidden = false;
+  }
+}
+async function sairDaConta() {
+  const msg = document.getElementById("login-msg");
+  try {
+    if (sessaoAtual) {
+      await chamarBackend("/auth/v1/logout", { metodo: "POST", autenticado: true, corpo: {} });
+    }
+  } catch (e) { /* encerra local mesmo se a rede falhar */ }
+  encerrarSessaoLocal();
+  mostrarSessao("");
+  const botao = document.getElementById("login-google");
+  if (botao) { botao.disabled = false; botao.textContent = "Continuar com Google"; }
+  if (msg) msg.textContent = "Tu saiu da conta neste aparelho.";
+}
+
+/* --- Página do administrador (só com confirmação do servidor) --- */
+function itemAdmin(titulo, detalhe, botoes) {
+  return `<article class="cartao"><h4>${escapar(titulo)}</h4>` +
+    `<p class="meta">${escapar(detalhe)}</p>` +
+    (botoes ? `<div class="acoes">${botoes}</div>` : "") + `</article>`;
+}
+function botaoAdmin(acao, id, rotulo) {
+  return `<button type="button" data-admin-acao="${escapar(acao)}" data-admin-id="${escapar(id)}">${escapar(rotulo)}</button>`;
+}
+async function carregarAdmin() {
+  if (!souAdmin) return;
+  const msg = document.getElementById("admin-msg");
+  try {
+    const [usuarios, denuncias, empresas, eventos] = await Promise.all([
+      chamarBackend("/rest/v1/profiles?select=id,display_name,account_type,status,created_at&order=created_at.desc&limit=50", { autenticado: true }),
+      chamarBackend("/rest/v1/reports?select=id,target_type,target_id,reason,details,status,created_at&status=in.(open,reviewing)&order=created_at.desc&limit=50", { autenticado: true }),
+      chamarBackend("/rest/v1/businesses?select=id,name,category,neighborhood,status,created_at&status=eq.pending&order=created_at.desc&limit=50", { autenticado: true }),
+      chamarBackend("/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50", { autenticado: true })
+    ]);
+    document.getElementById("admin-usuarios").innerHTML = usuarios.length ? usuarios.map(u =>
+      itemAdmin(u.display_name || "Sem nome",
+        (u.account_type === "empresa" ? "Empresa" : "Pessoa física") + " · " +
+          (u.status === "blocked" ? "bloqueado" : "ativo"),
+        u.id === sessaoAtual.user.id ? "" :
+          (u.status === "blocked" ? botaoAdmin("desbloquear", u.id, "Desbloquear")
+                                  : botaoAdmin("bloquear", u.id, "Bloquear")))
+    ).join("") : "<p class='meta'>Nenhum usuário ainda.</p>";
+    document.getElementById("admin-denuncias").innerHTML = denuncias.length ? denuncias.map(d =>
+      itemAdmin("Denúncia: " + d.reason,
+        d.target_type + " · " + (d.details || "sem detalhes") + " · " + d.status,
+        botaoAdmin("denuncia-resolver", d.id, "Resolver") +
+        botaoAdmin("denuncia-descartar", d.id, "Descartar"))
+    ).join("") : "<p class='meta'>Nenhuma denúncia aberta.</p>";
+    document.getElementById("admin-empresas").innerHTML = empresas.length ? empresas.map(e =>
+      itemAdmin(e.name, [e.category, e.neighborhood].filter(Boolean).join(" · ") || "aguardando revisão",
+        botaoAdmin("empresa-aprovar", e.id, "Aprovar") +
+        botaoAdmin("empresa-recusar", e.id, "Recusar"))
+    ).join("") : "<p class='meta'>Nenhuma empresa pendente.</p>";
+    document.getElementById("admin-conteudo").innerHTML = eventos.length ? eventos.map(ev =>
+      itemAdmin(ev.title,
+        [TIPOS[ev.category] || ev.category, PERIODOS[ev.period] || ev.period,
+         ev.location_text, ev.status].filter(Boolean).join(" · "),
+        ev.status === "removed" ? "" : botaoAdmin("evento-remover", ev.id, "Remover"))
+    ).join("") : "<p class='meta'>Nenhum rolê ou evento no servidor ainda.</p>";
+    if (msg) msg.textContent = "Listas atualizadas do servidor.";
+  } catch (e) {
+    if (msg) msg.textContent = tabelaAusente(e)
+      ? "Tu é o administrador, mas as tabelas do servidor ainda estão sendo aplicadas. Tenta atualizar em alguns minutos."
+      : "Não consegui carregar as listas do administrador agora. Tenta atualizar.";
+  }
+}
+const ACOES_ADMIN = {
+  "bloquear": { rpc: "admin_block_user", corpo: id => ({ p_user: id, p_reason: null }),
+    confirmar: "Bloquear este usuário? Ele não vai poder publicar nem marcar interesse." },
+  "desbloquear": { rpc: "admin_unblock_user", corpo: id => ({ p_user: id }),
+    confirmar: "Desbloquear este usuário?" },
+  "empresa-aprovar": { rpc: "admin_review_business", corpo: id => ({ p_business: id, p_status: "approved" }),
+    confirmar: "Aprovar esta empresa para aparecer no aplicativo?" },
+  "empresa-recusar": { rpc: "admin_review_business", corpo: id => ({ p_business: id, p_status: "rejected" }),
+    confirmar: "Recusar esta empresa?" },
+  "evento-remover": { rpc: "admin_remove_event", corpo: id => ({ p_event: id, p_reason: null }),
+    confirmar: "Remover este rolê/evento do aplicativo?" },
+  "denuncia-resolver": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "resolved" }),
+    confirmar: "Marcar esta denúncia como resolvida?" },
+  "denuncia-descartar": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "dismissed" }),
+    confirmar: "Descartar esta denúncia?" }
+};
+document.addEventListener("click", async evento => {
+  const botao = evento.target.closest("[data-admin-acao]");
+  if (!botao || !souAdmin) return;
+  const acao = ACOES_ADMIN[botao.dataset.adminAcao];
+  const id = botao.dataset.adminId;
+  if (!acao || !/^[0-9a-f-]{36}$/i.test(id || "")) return;
+  if (!window.confirm(acao.confirmar)) return;
+  const msg = document.getElementById("admin-msg");
+  botao.disabled = true;
+  try {
+    await renovarSessaoSePreciso();
+    await chamarBackend("/rest/v1/rpc/" + acao.rpc, {
+      metodo: "POST", autenticado: true, corpo: acao.corpo(id)
+    });
+    if (msg) msg.textContent = "Feito. A ação ficou registrada no servidor.";
+    await carregarAdmin();
+  } catch (e) {
+    if (msg) msg.textContent = "O servidor não aceitou a ação. Confere se tua conta continua como administrador e tenta de novo.";
+    botao.disabled = false;
+  }
+});
+
+async function prepararConta() {
   const botao = document.getElementById("login-google");
   const msg = document.getElementById("login-msg");
   if (!botao) return;
-  botao.disabled = true;
-  if (!configurado) {
+  botao.addEventListener("click", entrarComGoogle);
+  const sair = document.getElementById("logout-google");
+  if (sair) sair.addEventListener("click", sairDaConta);
+  const atualizar = document.getElementById("admin-atualizar");
+  if (atualizar) atualizar.addEventListener("click", carregarAdmin);
+  if (!BACKEND) {
+    botao.disabled = true;
     botao.textContent = "Continuar com Google — em preparação";
-    if (msg) msg.textContent =
-      "Ainda não é o login de verdade: estamos preparando o servidor. Por enquanto, usa a demonstração abaixo.";
+    if (msg) msg.textContent = "Estamos preparando o servidor. Por enquanto, usa a demonstração abaixo.";
     return;
   }
-  botao.textContent = "Continuar com Google — conferindo o servidor…";
-  /* Consulta pública de estado: não envia nenhum dado da pessoa, só pergunta
-     ao servidor quais formas de login já estão ligadas. */
-  fetch(config.supabaseUrl + "/auth/v1/settings", {
-    headers: { apikey: config.supabaseAnonKey },
-    credentials: "omit",
-    referrerPolicy: "no-referrer"
-  }).then(resposta => resposta.ok ? resposta.json() : Promise.reject(new Error("estado")))
-    .then(estadoServidor => {
-      const googleLigado = !!(estadoServidor && estadoServidor.external &&
-        estadoServidor.external.google === true);
-      if (googleLigado) {
-        botao.textContent = "Continuar com Google — quase lá";
-        if (msg) msg.textContent =
-          "O servidor já reconhece o login com Google. Estamos ligando a entrada no aplicativo.";
-      } else {
-        botao.textContent = "Continuar com Google — em configuração";
-        if (msg) msg.textContent =
-          "Servidor criado e respondendo. Falta ligar o login com Google nele; por enquanto, usa a demonstração abaixo.";
+  /* Retorno do Google: troca o código temporário pela sessão (PKCE) e limpa
+     o endereço para o código não ficar no histórico. */
+  const parametros = new URLSearchParams(window.location.search);
+  const codigo = parametros.get("code");
+  const erroLogin = parametros.get("error_description") || parametros.get("error");
+  if (codigo || erroLogin) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+  sessaoAtual = lerSessao();
+  try {
+    if (codigo) sessaoAtual = await trocarCodigoPorSessao(codigo);
+    else if (erroLogin) throw new Error("login-cancelado");
+    if (sessaoAtual) await renovarSessaoSePreciso();
+  } catch (e) {
+    encerrarSessaoLocal();
+    if (msg) msg.textContent = "O login com Google não foi concluído. Tenta de novo quando quiser.";
+  }
+  if (sessaoAtual) {
+    mostrarSessao("Conferindo teu perfil no servidor…");
+    try {
+      const usuario = await chamarBackend("/auth/v1/user", { autenticado: true });
+      const meta = usuario.user_metadata || {};
+      sessaoAtual.user = {
+        id: String(usuario.id || sessaoAtual.user.id),
+        email: textoLimpo(String(usuario.email || sessaoAtual.user.email), 120),
+        nome: textoLimpo(String(meta.full_name || meta.name || sessaoAtual.user.nome), 80)
+      };
+      guardarSessao(sessaoAtual);
+    } catch (e) {
+      if (e.status === 401 || e.status === 403) {
+        encerrarSessaoLocal();
+        mostrarSessao("");
+        botao.disabled = false;
+        botao.textContent = "Continuar com Google";
+        if (msg) msg.textContent = "Tua sessão venceu. Entra com Google de novo.";
+        return;
       }
-    })
-    .catch(() => {
+    }
+    let textoPerfil = "Conta Google conectada.";
+    try {
+      await carregarPerfil();
+      if (perfilAtual) {
+        textoPerfil = (perfilAtual.account_type === "empresa" ? "Conta de empresa" : "Conta de pessoa física") +
+          (perfilAtual.status === "blocked" ? " · bloqueada pelo administrador" : " · ativa");
+      }
+    } catch (e) {
+      textoPerfil = tabelaAusente(e)
+        ? "Conta Google conectada. O perfil no servidor ainda está sendo aplicado; tenta de novo em alguns minutos."
+        : "Conta Google conectada, mas não consegui ler teu perfil agora.";
+    }
+    mostrarSessao(textoPerfil);
+    /* Administrador: quem decide é o servidor. */
+    try {
+      souAdmin = (await chamarBackend("/rest/v1/rpc/am_i_admin", {
+        metodo: "POST", autenticado: true, corpo: {}
+      })) === true;
+    } catch (e) { souAdmin = false; }
+    const secaoAdmin = document.getElementById("admin");
+    if (secaoAdmin) secaoAdmin.hidden = !souAdmin;
+    if (souAdmin) {
+      if (msg) msg.textContent = "O servidor reconheceu tua conta como administrador. Tua página está no fim desta tela.";
+      carregarAdmin();
+    }
+    return;
+  }
+  /* Deslogado: só libera o botão se o servidor confirmar o Google ligado. */
+  botao.disabled = true;
+  botao.textContent = "Continuar com Google — conferindo o servidor…";
+  try {
+    const estadoServidor = await chamarBackend("/auth/v1/settings");
+    const googleLigado = !!(estadoServidor && estadoServidor.external &&
+      estadoServidor.external.google === true);
+    if (googleLigado) {
+      botao.disabled = false;
+      botao.textContent = "Continuar com Google";
+      if (msg) msg.textContent = "Login com Google ligado. Nesta etapa de teste, só contas autorizadas entram.";
+    } else {
       botao.textContent = "Continuar com Google — em configuração";
-      if (msg) msg.textContent =
-        "Não consegui falar com o servidor agora. A demonstração abaixo continua funcionando neste aparelho.";
-    });
-})();
-
+      if (msg) msg.textContent = "Falta ligar o login com Google no servidor; por enquanto, usa a demonstração abaixo.";
+    }
+  } catch (e) {
+    botao.textContent = "Continuar com Google — sem conexão com o servidor";
+    if (msg) msg.textContent = "Não consegui falar com o servidor agora. A demonstração abaixo continua funcionando neste aparelho.";
+  }
+}
+prepararConta();
 desenharTudo();
 
 if ("serviceWorker" in navigator) {
