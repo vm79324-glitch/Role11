@@ -1,1 +1,31 @@
-{"background_color":"#0b1226","categories":["travel","entertainment","lifestyle"],"description":"O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, por dia, noite e madrugada.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"id":".","lang":"pt-BR","name":"Bora, Uruguaiana!","scope":".","short_name":"Uruguaiana","start_url":".","theme_color":"#0b1226"}
+{
+  "name": "Bora, Uruguaiana!",
+  "short_name": "Uruguaiana",
+  "description": "O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, por dia, noite e madrugada.",
+  "lang": "pt-BR",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0b1226",
+  "theme_color": "#0b1226",
+  "categories": [
+    "travel",
+    "entertainment",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
