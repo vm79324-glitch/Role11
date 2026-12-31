@@ -1,9 +1,10 @@
 "use strict";
 
 /* Bora, Uruguaiana! — versão inicial instalável (PWA).
-   Rolês, estabelecimentos e contagens de exemplo rotulados, estado local
-   guardado neste aparelho (localStorage) e login com Google ligado mais
-   abaixo. Sem senha própria e sem cobrança nesta etapa. */
+   Lê rolês publicados, estabelecimentos aprovados e pontos turísticos do
+   servidor gratuito quando existirem; sem dado real (ou sem conexão), mostra
+   exemplos claramente rotulados. Login com Google e interesses reais de quem
+   está logado ficam mais abaixo. Sem senha própria e sem cobrança. */
 
 const TIPOS = {
   esporte: "Esporte", jovens: "Jovens", rimas: "Rimas e música",
@@ -48,19 +49,121 @@ const ROLES_EXEMPLO = [
     vao: 27, interesse: 39 }
 ];
 
-/* Estabelecimentos de EXEMPLO, sem nome real, endereço ou horário real. */
-const ESTABELECIMENTOS_EXEMPLO = [
-  { nome: "Cafeteria (exemplo)", periodo: "dia", idade: 0, detalhe: "Café e lanches durante o dia.",
-    horario: "Horário de exemplo: 8h às 18h" },
-  { nome: "Loja do Centro (exemplo)", periodo: "dia", idade: 0, detalhe: "Comércio em horário comercial.",
-    horario: "Horário de exemplo: 9h às 18h" },
-  { nome: "Restaurante (exemplo)", periodo: "noite", idade: 0, detalhe: "Jantar e encontro com a galera.",
-    horario: "Horário de exemplo: 18h às 23h" },
-  { nome: "Bar com música (exemplo)", periodo: "noite", idade: 18, detalhe: "Música ao vivo à noite, com bebida alcoólica. Só para maiores de 18 anos.",
-    horario: "Horário de exemplo: 19h à 0h" },
-  { nome: "Lanchonete da madrugada (exemplo)", periodo: "madrugada", idade: 18,
-    detalhe: "Lanche depois do rolê.", horario: "Horário de exemplo: 0h às 5h" }
+/* Estabelecimentos REAIS de Uruguaiana, conferidos na fonte oficial de
+   turismo da Prefeitura em 31/12/2026 (endereço, telefone e horário).
+   Foto de fachada: nenhuma foto do Google Maps/Street View é copiada —
+   o card mostra espaço elegante + botão "Ver no Google Maps" (rota e
+   fotos lá), até o dono enviar/autorizar foto própria com crédito.
+   horarios: [dia da semana 0=domingo..6=sábado, abre, fecha] em minutos;
+   fecha > 1440 = madrugada do dia seguinte; fecha null = só abertura
+   conhecida na fonte (não inventamos o fechamento). */
+const FONTE_TURISMO = "Turismo de Uruguaiana (Prefeitura)";
+const CONFERIDO_EM = "31/12/2026";
+function faixa(dias, abre, fecha) { return dias.map(d => [d, abre, fecha]); }
+const TODOS_DIAS = [0, 1, 2, 3, 4, 5, 6];
+const ESTABELECIMENTOS_REAIS = [
+  { nome: "Café Havanna", periodo: "dia", idade: 0, categoria: "Cafeteria",
+    detalhe: "Cafeteria no anexo ao Bah Free Shop, 2º andar.",
+    endereco: "Rua João Manoel, nº 2679 — Centro", telefone: "(55) 99976-4600",
+    horario: "9h às 19h30, segunda a domingo",
+    horarios: faixa(TODOS_DIAS, 540, 1170),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
+  { nome: "Cicci Delicatéssen, Café e Bistrô", periodo: "dia", idade: 0, categoria: "Café e bistrô",
+    detalhe: "Delicatéssen, café e bistrô no Centro.",
+    endereco: "Rua Tiradentes, nº 2582 — Centro", telefone: "(55) 3402-7779",
+    horario: "8h às 19h30, segunda a sábado",
+    horarios: faixa([1, 2, 3, 4, 5, 6], 480, 1170),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
+  { nome: "Colonial Padaria", periodo: "dia", idade: 0, categoria: "Padaria",
+    detalhe: "Padaria e café no Centro.",
+    endereco: "Rua Santana, nº 2935 — Centro", telefone: "(55) 99942-6556",
+    horario: "7h30 às 19h30, segunda a sábado",
+    horarios: faixa([1, 2, 3, 4, 5, 6], 450, 1170),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
+  { nome: "Quiero Café", periodo: "dia", idade: 0, categoria: "Cafeteria",
+    detalhe: "Cafeteria no Centro, aberta até a noite.",
+    endereco: "Rua Santana, nº 2507 — Centro", telefone: "(55) 99920-2811",
+    horario: "8h às 22h, segunda a sábado · domingo 12h às 20h",
+    horarios: faixa([1, 2, 3, 4, 5, 6], 480, 1320).concat(faixa([0], 720, 1200)),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
+  { nome: "Bodegón da Esquina — Av. Presidente Vargas", periodo: "dia", idade: 14, categoria: "Restaurante",
+    detalhe: "Restaurante aberto do almoço ao jantar, todos os dias.",
+    endereco: "Av. Presidente Vargas, nº 3045 — Centro", telefone: "(55) 99107-7676",
+    horario: "11h às 23h, segunda a domingo",
+    horarios: faixa(TODOS_DIAS, 660, 1380),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
+  { nome: "Bodegón da Esquina — Domingos de Almeida", periodo: "dia", idade: 14, categoria: "Restaurante",
+    detalhe: "Segunda casa do Bodegón, no Centro.",
+    endereco: "Rua Domingos de Almeida, nº 1394 — Centro", telefone: "(55) 99107-7676",
+    horario: "11h às 23h, segunda a domingo",
+    horarios: faixa(TODOS_DIAS, 660, 1380),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
+  { nome: "Café da Praça Gastro Pub", periodo: "noite", idade: 14, categoria: "Gastro pub",
+    detalhe: "Na Praça Barão do Rio Branco, do almoço à noite.",
+    endereco: "Rua XV de Novembro, nº 1781–1945, Praça do Barão — Centro", telefone: "(55) 3402-2366",
+    horario: "10h às 0h, segunda a sábado · domingo 11h às 15h e 17h às 23h45",
+    horarios: faixa([1, 2, 3, 4, 5, 6], 600, 1440).concat(faixa([0], 660, 900), faixa([0], 1020, 1425)),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
+  { nome: "Casa Modelo", periodo: "noite", idade: 14, categoria: "Restaurante",
+    detalhe: "Almoço e jantar no Centro.",
+    endereco: "Rua Treze de Maio, nº 1507 — Centro", telefone: "(55) 99988-6676",
+    horario: "Terça a sábado 11h30 às 14h e 19h às 23h30 · domingo e segunda 11h30 às 14h",
+    horarios: faixa([2, 3, 4, 5, 6], 690, 840).concat(faixa([2, 3, 4, 5, 6], 1140, 1410), faixa([0, 1], 690, 840)),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
+  { nome: "Casarão Restaurante e Pizzaria", periodo: "noite", idade: 14, categoria: "Restaurante e pizzaria",
+    detalhe: "Almoço e noite no Centro (terça à noite fechado; domingo só à noite).",
+    endereco: "Rua XV de Novembro, nº 1709 — Centro", telefone: "(55) 3402-3415",
+    horario: "Segunda a sábado 11h30 às 14h · noite 19h às 0h, exceto terça · domingo só à noite",
+    horarios: faixa([1, 2, 3, 4, 5, 6], 690, 840).concat(faixa([0, 1, 3, 4, 5, 6], 1140, 1440)),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
+  { nome: "De La Deni", periodo: "noite", idade: 14, categoria: "Restaurante",
+    detalhe: "Jantar de terça a sábado.",
+    endereco: "Rua Monte Caseros, nº 2347 — Centro", telefone: "(55) 99663-1292",
+    horario: "19h30 às 23h, terça a sábado",
+    horarios: faixa([2, 3, 4, 5, 6], 1170, 1380),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
+  { nome: "Bar do Reci", periodo: "noite", idade: 18, categoria: "Bar",
+    detalhe: "Bar na Bela Vista; a fonte oficial informa a abertura, sem horário de fechamento.",
+    endereco: "Av. Presidente Vargas, nº 1960 — Bela Vista", telefone: "(55) 99607-3533",
+    horario: "A partir das 19h, quarta a segunda",
+    horarios: faixa([0, 1, 3, 4, 5, 6], 1140, null),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-bares--pubs/" },
+  { nome: "Ferrovia Bar", periodo: "noite", idade: 18, categoria: "Bar",
+    detalhe: "Bar no Centro; a fonte oficial informa a abertura, sem horário de fechamento.",
+    endereco: "Rua General Câmara, nº 1189 — Centro", telefone: "(55) 99197-5667",
+    horario: "A partir das 19h, terça a domingo",
+    horarios: faixa([0, 2, 3, 4, 5, 6], 1140, null),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-bares--pubs/" },
+  { nome: "A Biroska Bar e Pub LGBT", periodo: "madrugada", idade: 18, categoria: "Bar e pub",
+    detalhe: "Pub no Centro; sábado vai até a madrugada.",
+    endereco: "Rua General Canabarro, nº 3081 — Centro", telefone: "(55) 98443-9042",
+    horario: "Terça a sexta a partir das 21h · sábado 23h às 5h",
+    horarios: faixa([2, 3, 4, 5], 1260, null).concat(faixa([6], 1380, 1740)),
+    fonte: "https://turismo.uruguaiana.rs.gov.br/-bares--pubs/" }
 ];
+/* Aberto agora pela hora de Uruguaiana, usando só horário conferido.
+   Sem fechamento na fonte, diz "abriu às Xh" sem inventar o resto. */
+function estadoAberto(e) {
+  if (!Array.isArray(e.horarios) || !e.horarios.length) return "";
+  const agora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const dia = agora.getDay();
+  const minutos = agora.getHours() * 60 + agora.getMinutes();
+  for (const [d, abre, fecha] of e.horarios) {
+    if (d === dia && minutos >= abre && (fecha === null || minutos < Math.min(fecha, 1440)))
+      return fecha === null ? "Aberto agora (fechamento a confirmar)" : "Aberto agora";
+    if (d === (dia + 6) % 7 && fecha !== null && fecha > 1440 && minutos < fecha - 1440)
+      return "Aberto agora";
+  }
+  return "Fechado agora";
+}
+function linkMaps(nome, endereco) {
+  return "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent(nome + ", " + endereco + ", Uruguaiana, RS");
+}
+function iniciais(nome) {
+  return nome.replace(/[^A-Za-zÀ-ÿ ]/g, "").split(/\s+/).filter(Boolean)
+    .slice(0, 2).map(p => p[0].toUpperCase()).join("") || "U";
+}
 
 /* Pontos turísticos reais da cidade (sem foto até confirmar uma foto do
    lugar exato com uso liberado). Contagens de exemplo. */
@@ -185,22 +288,41 @@ function escapar(texto) {
   }[c]));
 }
 
-function botoes(id, vao, interesse) {
-  const marca = estado.marcas[id];
-  const totalVao = vao + (marca === "vou" ? 1 : 0);
-  const totalInteresse = interesse + (marca === "interesse" ? 1 : 0);
+/* Dados reais do servidor (null = ainda não carregou ou não há dado real;
+   nesse caso a tela usa os exemplos rotulados). */
+let dadosReais = { roles: null, estabelecimentos: null, turismo: null, arredores: null };
+let marcasReais = {}; /* "evento:<id>"/"lugar:<id>" -> "vou"|"interesse" (logado) */
+function idRealSeguro(valor) {
+  return typeof valor === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(valor) ? valor : null;
+}
+function botoes(id, vao, interesse, real, alvo) {
+  const chave = real ? alvo + ":" + id : id;
+  const marca = real ? marcasReais[chave] : estado.marcas[id];
+  /* Contagem real já inclui a marca de quem está logado (vem do servidor);
+     a de exemplo soma a marca local só para mostrar como funciona. */
+  const totalVao = real ? vao : vao + (marca === "vou" ? 1 : 0);
+  const totalInteresse = real ? interesse : interesse + (marca === "interesse" ? 1 : 0);
+  const attrs = real ? ` data-real="1" data-alvo="${escapar(alvo)}"` : "";
   return `<div class="acoes">
-      <button type="button" data-marcar="vou" data-id="${escapar(id)}" aria-pressed="${marca === "vou"}" class="${marca === "vou" ? "marcado-vou" : ""}">Vou ir</button>
-      <button type="button" data-marcar="interesse" data-id="${escapar(id)}" aria-pressed="${marca === "interesse"}" class="${marca === "interesse" ? "marcado-interesse" : ""}">Tenho interesse</button>
+      <button type="button" data-marcar="vou" data-id="${escapar(id)}"${attrs} aria-pressed="${marca === "vou"}" class="${marca === "vou" ? "marcado-vou" : ""}">Vou ir</button>
+      <button type="button" data-marcar="interesse" data-id="${escapar(id)}"${attrs} aria-pressed="${marca === "interesse"}" class="${marca === "interesse" ? "marcado-interesse" : ""}">Tenho interesse</button>
     </div>
-    <p class="contagem">${totalVao} pessoas irão · ${totalInteresse} têm interesse <span>(exemplo)</span></p>`;
+    <p class="contagem">${totalVao} pessoas irão · ${totalInteresse} têm interesse <span>(${real ? "contagem real" : "exemplo"})</span></p>`;
+}
+function avisoFonte(id, texto) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = texto;
 }
 
 let filtroPeriodo = "todos";
 let filtroTipo = "todos";
 
 function desenharRoles() {
-  const todos = ROLES_EXEMPLO.concat(estado.anuncios);
+  const reais = Array.isArray(dadosReais.roles) && dadosReais.roles.length ? dadosReais.roles : null;
+  avisoFonte("roles-fonte", reais
+    ? "Rolês reais publicados no servidor, com contagem real de quem vai e de quem tem interesse."
+    : "Ainda não há rolê real publicado no servidor: abaixo vão exemplos de como vai funcionar.");
+  const todos = (reais || ROLES_EXEMPLO).concat(estado.anuncios);
   const visiveis = todos.filter(r => podeVerIdade(r.idade) &&
     (filtroPeriodo === "todos" || r.periodo === filtroPeriodo) &&
     (filtroTipo === "todos" || r.tipo === filtroTipo));
@@ -212,38 +334,66 @@ function desenharRoles() {
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
-      ${botoes(r.id, r.vao || 0, r.interesse || 0)}
+      ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento")}
     </article>`).join("");
   document.getElementById("roles-vazio").hidden = visiveis.length > 0;
 }
 
 function desenharEstabelecimentos() {
+  const doServidor = Array.isArray(dadosReais.estabelecimentos) && dadosReais.estabelecimentos.length
+    ? dadosReais.estabelecimentos : null;
+  const lista = doServidor || ESTABELECIMENTOS_REAIS;
+  avisoFonte("estab-fonte", doServidor
+    ? "Estabelecimentos reais aprovados no servidor."
+    : "Estabelecimentos reais de Uruguaiana, conferidos em " + CONFERIDO_EM +
+      " na fonte oficial de turismo da Prefeitura. Foto da fachada entra quando o dono enviar ou autorizar — por enquanto, o botão abre o lugar no Google Maps.");
   for (const periodo of ["dia", "noite", "madrugada"]) {
     document.getElementById("estab-" + periodo).innerHTML =
-      ESTABELECIMENTOS_EXEMPLO.filter(e => e.periodo === periodo && podeVerIdade(e.idade)).map(e => `
+      lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade)).map(e => {
+        const aberto = estadoAberto(e);
+        const foto = e.foto && /^https:\/\//.test(e.foto)
+          ? `<div class="foto foto-real"><img src="${escapar(e.foto)}" alt="Fachada de ${escapar(e.nome)}" loading="lazy"></div>` +
+            (e.fotoCredito ? `<p class="meta foto-credito">Foto: ${escapar(e.fotoCredito)}</p>` : "")
+          : `<div class="foto foto-fachada" role="img" aria-label="Foto da fachada de ${escapar(e.nome)} em breve"><span class="foto-iniciais">${escapar(iniciais(e.nome))}</span><span>Foto da fachada em breve</span></div>`;
+        return `
         <article class="cartao">
+          ${foto}
           <h4>${escapar(e.nome)} ${seloIdade(e.idade)}</h4>
+          ${e.categoria ? `<p class="meta">${escapar(e.categoria)}</p>` : ""}
           <p class="meta">${escapar(e.detalhe)}</p>
-          <p class="meta">${escapar(e.horario)}</p>
-        </article>`).join("");
+          ${e.endereco ? `<p class="meta">📍 ${escapar(e.endereco)}</p>` : ""}
+          <p class="meta">🕐 ${escapar(e.horario)}${aberto ? ` · <strong class="${aberto.startsWith("Aberto") ? "aberto" : "fechado"}">${escapar(aberto)}</strong>` : ""}</p>
+          <div class="acoes">
+            ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer">Ver no Google Maps</a>` : ""}
+            ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}">Ligar</a>` : ""}
+          </div>
+          ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
+        </article>`;
+      }).join("");
   }
 }
 
-function desenharLugares(elementoId, lugares) {
+function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId) {
+  const reais = Array.isArray(lugaresReais) && lugaresReais.length ? lugaresReais : null;
+  if (fonteId) avisoFonte(fonteId, reais
+    ? "Lugares reais publicados no servidor, com contagem real."
+    : "Pontos reais da cidade; as contagens abaixo ainda são de exemplo até o servidor ter lugares publicados.");
+  const lugares = reais || lugaresExemplo;
   document.getElementById(elementoId).innerHTML = lugares.filter(l => podeVerIdade(l.idade)).map(l => `
     <article class="cartao">
       <div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
-      ${botoes(l.id, l.vao, l.interesse)}
+      ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
+      ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar")}
     </article>`).join("");
 }
 
 function desenharTudo() {
   desenharRoles();
   desenharEstabelecimentos();
-  desenharLugares("lista-turismo", TURISMO);
-  desenharLugares("lista-arredores", ARREDORES);
+  desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte");
+  desenharLugares("lista-arredores", ARREDORES, dadosReais.arredores, null);
 }
 
 document.addEventListener("click", evento => {
@@ -251,6 +401,7 @@ document.addEventListener("click", evento => {
   if (botao) {
     const id = botao.dataset.id;
     const marca = botao.dataset.marcar;
+    if (botao.dataset.real) { marcarInteresseReal(botao.dataset.alvo, id, marca); return; }
     estado.marcas[id] = estado.marcas[id] === marca ? undefined : marca;
     if (!estado.marcas[id]) delete estado.marcas[id];
     salvarEstado(estado);
@@ -363,6 +514,7 @@ document.getElementById("form-conta").addEventListener("submit", evento => {
 
 document.getElementById("apagar-dados").addEventListener("click", () => {
   estado = estadoSeguro(null);
+  marcasReais = {};
   if (typeof encerrarSessaoLocal === "function") encerrarSessaoLocal();
   if (typeof mostrarSessao === "function") mostrarSessao("");
   try {
@@ -648,8 +800,11 @@ async function sairDaConta() {
     }
   } catch (e) { /* encerra local mesmo se a rede falhar */ }
   encerrarSessaoLocal();
+  marcasReais = {};
   mostrarSessao("");
   atualizarBotaoLogin();
+  desenharTudo();
+  carregarDadosReais();
   if (msg) msg.textContent = "Tu saiu da conta neste aparelho.";
 }
 
@@ -785,6 +940,219 @@ document.addEventListener("click", async evento => {
   }
 });
 
+
+/* --- Dados reais do servidor (leitura pública + interesse de logado) ---
+   Rolês publicados, estabelecimentos aprovados e lugares publicados são
+   lidos com a chave pública; as regras do servidor (RLS) decidem o que
+   aparece. Sem dado real ou sem conexão, a tela mantém os exemplos
+   rotulados — nunca finge que exemplo é real. Classificação etária: usa
+   age_rating quando o servidor tiver (SQL 05); antes disso, madrugada e
+   bar são tratados como 18+ por proteção. */
+function idadeDoServidor(linha, padrao) {
+  if (linha && linha.has_alcohol) return 18;
+  if (linha && linha.age_rating !== undefined && linha.age_rating !== null)
+    return idadeSegura(linha.age_rating);
+  return padrao;
+}
+function horarioDoServidor(linha) {
+  const bruto = linha.starts_at || linha.date || "";
+  const quando = bruto ? new Date(bruto) : null;
+  if (quando && !isNaN(quando)) {
+    return quando.toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit",
+      hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  }
+  return textoLimpo(String(linha.time || linha.date || "Horário a confirmar"), 40);
+}
+async function lerTabelaReal(caminhos) {
+  let ultimoErro = null;
+  for (const caminho of caminhos) {
+    try {
+      const dados = await chamarBackend(caminho, { autenticado: !!sessaoAtual });
+      if (Array.isArray(dados)) return dados;
+    } catch (e) { ultimoErro = e; }
+  }
+  throw ultimoErro || new Error("sem-dados");
+}
+function contagensPorId(linhas, campoId) {
+  const mapa = {};
+  if (!Array.isArray(linhas)) return mapa;
+  for (const linha of linhas) {
+    const id = idRealSeguro(String(linha[campoId] || ""));
+    if (!id) continue;
+    mapa[id] = {
+      vao: contagemSegura(linha.vou ?? linha.going ?? linha.vao),
+      interesse: contagemSegura(linha.interesse ?? linha.interested ?? linha.interests ??
+        (linha.vou === undefined && linha.going === undefined
+          ? (linha.total ?? linha.count ?? linha.quantidade) : 0))
+    };
+  }
+  return mapa;
+}
+async function carregarDadosReais() {
+  if (!BACKEND) return;
+  const [eventos, empresas, lugares, contEventos, contLugares] = await Promise.allSettled([
+    lerTabelaReal([
+      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,date,time,status,age_rating,has_alcohol&status=eq.published&order=starts_at.asc.nullslast&limit=100",
+      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
+    ]),
+    lerTabelaReal([
+      "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
+      "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status&status=eq.approved&order=name.asc&limit=100"
+    ]),
+    lerTabelaReal([
+      "/rest/v1/places?select=id,name,cat,area,note,tag,address,detail,location_text,kind,status,age_rating,has_alcohol&status=in.(published,approved)&order=name.asc&limit=100",
+      "/rest/v1/places?select=id,name,cat,area,note,tag,address,status&status=in.(published,approved)&order=name.asc&limit=100"
+    ]),
+    lerTabelaReal(["/rest/v1/event_interest_counts?select=*&limit=500"]),
+    lerTabelaReal(["/rest/v1/place_interest_counts?select=*&limit=500"])
+  ]);
+  const mapaEventos = contEventos.status === "fulfilled"
+    ? contagensPorId(contEventos.value, "event_id") : {};
+  const mapaLugares = contLugares.status === "fulfilled"
+    ? contagensPorId(contLugares.value, "place_id") : {};
+  if (eventos.status === "fulfilled") {
+    dadosReais.roles = eventos.value.map(linha => {
+      const id = idRealSeguro(String(linha.id || ""));
+      const titulo = textoLimpo(String(linha.title || ""), 80);
+      if (!id || titulo.length < 2) return null;
+      const periodo = PERIODOS[linha.period] ? linha.period : "dia";
+      const contagem = mapaEventos[id] || { vao: 0, interesse: 0 };
+      return { id, real: true, titulo,
+        tipo: TIPOS[linha.category] ? linha.category : "cultura",
+        periodo,
+        local: textoLimpo(String(linha.location_text || linha.place || "Uruguaiana"), 110),
+        horario: horarioDoServidor(linha),
+        idade: idadeDoServidor(linha, periodo === "madrugada" ? 18 : 14),
+        vao: contagem.vao, interesse: contagem.interesse };
+    }).filter(Boolean);
+  }
+  if (empresas.status === "fulfilled") {
+    const rotulos = { comercio: "Comércio", alimentacao: "Alimentação", bar_noite: "Bar e noite",
+      servicos: "Serviços", cultura: "Cultura", turismo: "Turismo", outro: "Estabelecimento" };
+    dadosReais.estabelecimentos = empresas.value.map(linha => {
+      const nome = textoLimpo(String(linha.name || ""), 80);
+      if (nome.length < 2) return null;
+      const bar = linha.category === "bar_noite";
+      return { nome, periodo: linha.periodo === "madrugada" ? "madrugada" : (bar ? "noite" : "dia"),
+        idade: idadeDoServidor(linha, bar ? 18 : 0),
+        categoria: rotulos[linha.category] || "Estabelecimento",
+        detalhe: textoLimpo(String(linha.description || rotulos[linha.category] || "Estabelecimento"), 160),
+        endereco: textoLimpo(String(linha.address_text || ""), 140) +
+          (linha.neighborhood ? " — " + textoLimpo(String(linha.neighborhood), 60) : ""),
+        telefone: textoLimpo(String(linha.phone || ""), 30),
+        foto: linha.photo_status === "approved" && /^https:\/\//.test(String(linha.photo_url || "")) ? String(linha.photo_url) : "",
+        fotoCredito: textoLimpo(String(linha.photo_credit || ""), 100),
+        fonte: /^https:\/\//.test(String(linha.source_url || "")) ? String(linha.source_url) : "",
+        horario: textoLimpo(String(linha.hours_text || ""), 160) ||
+          "Horário a confirmar com o estabelecimento" };
+    }).filter(Boolean);
+  }
+  if (lugares.status === "fulfilled") {
+    const convertidos = lugares.value.map(linha => {
+      const id = idRealSeguro(String(linha.id || ""));
+      const nome = textoLimpo(String(linha.name || ""), 80);
+      if (!id || nome.length < 2) return null;
+      const contagem = mapaLugares[id] || { vao: 0, interesse: 0 };
+      return { id, real: true, nome,
+        arredores: linha.kind === "arredores" || linha.cat === "arredores",
+        idade: idadeDoServidor(linha, 0),
+        detalhe: textoLimpo(String(linha.detail || linha.note || linha.tag || "Ponto de Uruguaiana"), 180),
+        local: textoLimpo(String(linha.location_text || linha.address || linha.area || ""), 110),
+        vao: contagem.vao, interesse: contagem.interesse };
+    }).filter(Boolean);
+    dadosReais.turismo = convertidos.filter(l => !l.arredores);
+    dadosReais.arredores = convertidos.filter(l => l.arredores);
+  }
+  desenharTudo();
+}
+async function carregarMinhasMarcasReais() {
+  marcasReais = {};
+  if (!sessaoAtual || !sessaoAtual.user.id) return;
+  const meuId = encodeURIComponent(sessaoAtual.user.id);
+  const [eventos, lugares] = await Promise.allSettled([
+    lerTabelaReal([
+      "/rest/v1/event_interests?select=event_id,kind&user_id=eq." + meuId + "&limit=500",
+      "/rest/v1/event_interests?select=event_id&user_id=eq." + meuId + "&limit=500"
+    ]),
+    lerTabelaReal([
+      "/rest/v1/place_interests?select=place_id,kind&user_id=eq." + meuId + "&limit=500"
+    ])
+  ]);
+  if (eventos.status === "fulfilled") {
+    for (const linha of eventos.value) {
+      const id = idRealSeguro(String(linha.event_id || ""));
+      if (id) marcasReais["evento:" + id] = linha.kind === "vou" ? "vou" : "interesse";
+    }
+  }
+  if (lugares.status === "fulfilled") {
+    for (const linha of lugares.value) {
+      const id = idRealSeguro(String(linha.place_id || ""));
+      if (id) marcasReais["lugar:" + id] = linha.kind === "vou" ? "vou" : "interesse";
+    }
+  }
+  desenharTudo();
+}
+async function marcarInteresseReal(alvo, id, marca) {
+  const msg = document.getElementById("login-msg");
+  if (!sessaoAtual || !sessaoAtual.user.id) {
+    if (msg) msg.textContent = "Para marcar “Vou ir” ou “Tenho interesse” num rolê real, entra com Google na seção Conta.";
+    document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  if (perfilAtual && perfilAtual.status === "blocked") {
+    if (msg) msg.textContent = "Tua conta está bloqueada pelo administrador e não pode marcar interesse.";
+    return;
+  }
+  const chave = alvo + ":" + id;
+  const anterior = marcasReais[chave];
+  const tabela = alvo === "lugar" ? "place_interests" : "event_interests";
+  const campo = alvo === "lugar" ? "place_id" : "event_id";
+  try {
+    await renovarSessaoSePreciso();
+    if (anterior === marca) {
+      await chamarBackend("/rest/v1/" + tabela + "?user_id=eq." +
+        encodeURIComponent(sessaoAtual.user.id) + "&" + campo + "=eq." + encodeURIComponent(id),
+        { metodo: "DELETE", autenticado: true });
+      delete marcasReais[chave];
+    } else {
+      const corpo = { user_id: sessaoAtual.user.id, kind: marca };
+      corpo[campo] = id;
+      try {
+        await chamarBackend("/rest/v1/" + tabela + "?on_conflict=user_id," + campo, {
+          metodo: "POST", autenticado: true,
+          prefer: "resolution=merge-duplicates,return=minimal", corpo });
+      } catch (e) {
+        /* Antes do SQL 06, event_interests ainda não tem a coluna kind:
+           grava o interesse sem distinguir vou/interesse no servidor. */
+        if (!(e.codigo === "42703" && tabela === "event_interests")) throw e;
+        const semKind = { user_id: sessaoAtual.user.id };
+        semKind[campo] = id;
+        await chamarBackend("/rest/v1/" + tabela + "?on_conflict=user_id," + campo, {
+          metodo: "POST", autenticado: true,
+          prefer: "resolution=merge-duplicates,return=minimal", corpo: semKind });
+      }
+      marcasReais[chave] = marca;
+    }
+    await carregarDadosReais();
+    desenharTudo();
+  } catch (e) {
+    if (msg) msg.textContent = "O servidor não aceitou a marcação agora. Confere tua conexão e tenta de novo.";
+  }
+}
+async function sincronizarFaixaNoPerfil() {
+  if (!sessaoAtual || !sessaoAtual.user.id || !estado.faixa) return;
+  const corpo = { age_band: estado.faixa };
+  if (estado.faixa === "14-17" && estado.responsavel)
+    corpo.guardian_ack_at = new Date().toISOString();
+  try {
+    await chamarBackend("/rest/v1/profiles?id=eq." + encodeURIComponent(sessaoAtual.user.id), {
+      metodo: "PATCH", autenticado: true, prefer: "return=minimal", corpo });
+  } catch (e) {
+    /* Antes do SQL 05 as colunas ainda não existem: a faixa continua só
+       neste aparelho, sem quebrar o login. */
+  }
+}
+
 async function prepararConta() {
   const botao = document.getElementById("login-google");
   const msg = document.getElementById("login-msg");
@@ -851,6 +1219,9 @@ async function prepararConta() {
         : "Conta Google conectada, mas não consegui ler teu perfil agora.";
     }
     mostrarSessao(textoPerfil);
+    sincronizarFaixaNoPerfil();
+    carregarMinhasMarcasReais();
+    carregarDadosReais();
     /* Administrador: quem decide é o servidor. */
     try {
       souAdmin = (await chamarBackend("/rest/v1/rpc/am_i_admin", {
@@ -885,6 +1256,7 @@ async function prepararConta() {
 }
 prepararConta();
 desenharTudo();
+carregarDadosReais();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

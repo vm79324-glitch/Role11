@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1226">
 <meta name="description" content="Bora, Uruguaiana! O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, organizados por dia, noite e madrugada.">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Bora, Uruguaiana!</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -40,7 +40,7 @@
       <li class="cat-noite">Comida e noite</li>
     </ul>
     <p><span class="etiqueta idade-14">14+</span> <strong>Idade mínima: 14 anos.</strong> Quem tem 14 a 17 anos usa com ciência da mãe, do pai ou do responsável, e não vê rolês nem lugares classificados 16+ ou 18+ (bebida, noite adulta e madrugada).</p>
-    <p class="aviso">Versão inicial em construção: os rolês, estabelecimentos e contagens desta tela são <strong>exemplos</strong> para mostrar como o aplicativo vai funcionar.</p>
+    <p class="aviso">Versão inicial em construção: quando houver rolê, estabelecimento ou lugar <strong>real publicado no servidor</strong>, ele aparece com contagem real; enquanto não houver, a tela mostra <strong>exemplos rotulados</strong> de como vai funcionar.</p>
   </section>
 
   <section id="roles" aria-labelledby="titulo-roles">
@@ -63,12 +63,13 @@
     </div>
     <p class="aviso">Cada rolê mostra a classificação: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong> ou <strong>18+</strong>. Sem faixa etária declarada, o aplicativo esconde 16+ e 18+ por proteção.</p>
     <div id="lista-roles"></div>
-    <p id="roles-vazio" class="aviso" hidden>Nenhum rolê de exemplo neste filtro. Tenta outro período ou tipo.</p>
+    <p id="roles-fonte" class="aviso" role="status"></p>
+    <p id="roles-vazio" class="aviso" hidden>Nenhum rolê neste filtro. Tenta outro período ou tipo.</p>
   </section>
 
   <section id="estabelecimentos" aria-labelledby="titulo-estabelecimentos">
     <h2 id="titulo-estabelecimentos">Estabelecimentos</h2>
-    <p class="aviso">Exemplos de como cada estabelecimento vai aparecer, com horário de funcionamento. Os lugares reais entram depois da confirmação de cada empresa.</p>
+    <p id="estab-fonte" class="aviso" role="status">Exemplos de como cada estabelecimento vai aparecer, com horário de funcionamento. Os lugares reais entram depois da confirmação de cada empresa.</p>
     <h3 class="periodo periodo-dia">Durante o dia</h3>
     <div id="estab-dia" class="grade"></div>
     <h3 class="periodo periodo-noite">À noite</h3>
@@ -79,6 +80,7 @@
 
   <section id="turismo" aria-labelledby="titulo-turismo">
     <h2 id="titulo-turismo">Pontos turísticos</h2>
+    <p id="turismo-fonte" class="aviso" role="status"></p>
     <div id="lista-turismo" class="grade"></div>
   </section>
 
@@ -184,6 +186,13 @@
         <label>Horário de funcionamento
           <input name="horarios" maxlength="120" placeholder="Ex.: seg a sáb, 8h às 18h">
         </label>
+        <label>Foto da fachada (link da foto do estabelecimento)
+          <input name="foto-fachada" type="url" maxlength="300" placeholder="https://…">
+        </label>
+        <label>Crédito da foto (quem fotografou)
+          <input name="foto-credito" maxlength="100" placeholder="Ex.: foto enviada pelo estabelecimento">
+        </label>
+        <label class="check"><input type="checkbox" name="foto-autorizada"> Sou do estabelecimento (ou tenho autorização de quem fotografou) e autorizo mostrar esta foto no aplicativo, com o crédito acima. A foto passa por revisão antes de aparecer.</label>
       </div>
       <button type="submit" class="botao-principal">Salvar neste aparelho</button>
       <p class="aviso">Este formulário continua sendo demonstração local: nada dele é enviado ao servidor, o e-mail não fica guardado e nenhuma senha ou documento é pedido aqui. A conta de verdade é a entrada com Google acima.</p>
@@ -193,7 +202,7 @@
 
   <section id="privacidade" aria-labelledby="titulo-privacidade">
     <h2 id="titulo-privacidade">Privacidade e segurança</h2>
-    <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Se tu entrar com Google, o servidor recebe teu nome e e-mail da conta Google para criar tua conta no aplicativo, e a sessão fica guardada neste aparelho para tu não precisar entrar toda hora; usa “Sair da conta” para encerrá-la. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome do formulário local ficam só neste aparelho.</p>
+    <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Se tu entrar com Google, o servidor recebe teu nome e e-mail da conta Google para criar tua conta no aplicativo, e a sessão fica guardada neste aparelho para tu não precisar entrar toda hora; usa “Sair da conta” para encerrá-la. As marcações “Vou ir”/“Tenho interesse” em exemplos ficam só neste aparelho; em rolê ou lugar real, com login, a marcação é gravada no servidor para a contagem ser verdadeira. Os anúncios de exemplo e o nome do formulário local ficam só neste aparelho.</p>
     <p>Se alguém pedir senha, código ou Pix em nome do Bora, Uruguaiana!, desconfia: nesta etapa isso não faz parte do aplicativo.</p>
     <p><strong>Proteção de adolescentes:</strong> o aplicativo não tem chat nem contato privado entre adultos e menores. Ninguém pode usar o aplicativo para aliciar menor, pedir foto, marcar encontro escondido ou oferecer bebida ou droga a menor de 18 anos. Denúncia envolvendo menor é prioridade máxima na moderação.</p>
     <p>Lê com calma: <a href="privacidade.html">Política de privacidade</a> · <a href="termos.html">Termos e regras</a></p>
