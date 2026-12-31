@@ -1,3 +1,16 @@
+    alter table public.places
+      add column if not exists status text not null default 'draft',
+      add column if not exists created_at timestamptz not null default now(),
+      add column if not exists updated_at timestamptz not null default now();
+    update public.places set status = 'draft' where status is null;
+    alter table public.places
+      alter column status set default 'draft',
+      alter column status set not null;
+  end if;
+end $$;
+
+-- Travas de vocabulário que faltarem (sem duplicar existentes). A de
+-- neighborhood só entra se os dados atuais já couberem em 80 caracteres.
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'events_period_check'
@@ -61,12 +74,18 @@ returns boolean
 language sql stable security definer set search_path = public
 as $$ select public.is_admin(); $$;
 
+-- Leitura via to_jsonb: profiles pode não ter is_active (banco anterior
+-- à aplicação do 04). Sem a coluna, is_active cai para status='active';
+-- com a coluna, os dois precisam concordar (bloqueado nunca é ativo).
 create or replace function public.is_active_user()
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (select 1 from public.profiles p
-                  where p.id = auth.uid() and p.status = 'active');
+                  where p.id = auth.uid()
+                    and p.status = 'active'
+                    and coalesce((to_jsonb(p) ->> 'is_active')::boolean,
+                                 true));
 $$;
 
 create or replace function public.profile_is_active(p_id uuid)
@@ -75,7 +94,9 @@ language sql stable security definer set search_path = public
 as $$
   select p_id is not null and exists (
     select 1 from public.profiles p
-     where p.id = p_id and p.status = 'active');
+     where p.id = p_id
+       and p.status = 'active'
+       and coalesce((to_jsonb(p) ->> 'is_active')::boolean, true));
 $$;
 
 -- Ninguém se elege administrador nem muda o próprio status/tipo/e-mail
@@ -90,6 +111,7 @@ begin
     if auth.uid() is not null and not public.is_admin() then
       new.role := 'user';
       new.status := 'active';
+      new.is_active := true;
       new.blocked_reason := null;
       new.blocked_at := null;
       new.blocked_by := null;
@@ -101,6 +123,7 @@ begin
     new.id := old.id;
     new.role := old.role;
     new.status := old.status;
+    new.is_active := old.is_active;
     new.account_type := old.account_type;
     new.blocked_reason := old.blocked_reason;
     new.blocked_at := old.blocked_at;
@@ -128,23 +151,3 @@ create trigger protect_profile
 --    (e das opcionais, se existirem) antes de recriar o mínimo. Política
 --    permissiva extra se soma (OR) às boas; grant por coluna sobrevive a
 --    "revoke all on table" — por isso os dois níveis são revogados.
--- ---------------------------------------------------------------------------
-
-do $$
-declare
-  v_tbl text;
-  v_pol record;
-  v_col record;
-begin
-  foreach v_tbl in array array[
-    'admin_users','app_settings','business_members','businesses','deals',
-    'event_interests','events','favorites','notifications','owner_claims',
-    'places','profiles','promo_likes','promos','reports','reviews',
-    'submissions',
-    'business_hours','interests','moderation_actions','payments',
-    'subscriptions'
-  ] loop
-    if to_regclass('public.' || v_tbl) is null then
-      continue;
-    end if;
-    execute format('alter table public.%I enable row level security', v_tbl);

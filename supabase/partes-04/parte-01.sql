@@ -17,6 +17,25 @@
 -- subscriptions: versões anteriores exigiam essas tabelas e abortariam;
 -- aqui elas são opcionais e só são endurecidas se existirem.
 --
+-- Correções incorporadas após a aplicação real (2026-12-31, conferência
+-- final exatamente a esperada: 17 tabelas com RLS, perfis=1,
+-- admin_users=1, escrita_anon=0, anon_em_privadas=0), para o arquivo
+-- reproduzir o banco como ficou:
+--   a) profiles não tinha is_active: a coluna
+--      profiles.is_active boolean not null default true é adicionada e
+--      profile_is_active()/is_active_user() leem via to_jsonb, então
+--      funcionam com ou sem a coluna (sem ela, vale status='active').
+--   b) submissions usa user_id como dono (não submitted_by): a detecção
+--      de dono força user_id nessa tabela.
+--   c) as views de contagem tinham TRUNCATE para anon: a escrita
+--      (insert/update/delete/truncate/references/trigger) é revogada
+--      explicitamente das views, mantendo só SELECT anon/authenticated
+--      nas três conhecidas.
+-- Nota: as partes em supabase/partes-04/ foram conferidas byte a byte
+-- contra este arquivo (concatenadas = arquivo inteiro); a divergência
+-- relatada na aplicação foi da cópia no navegador, não dos arquivos.
+-- Ao editar este arquivo, regenere as partes.
+--
 -- O que faz:
 --   1. Reproduz as correções feitas direto no banco depois do 03:
 --      businesses.neighborhood, events.period, events.location_text,
@@ -95,20 +114,3 @@ begin
 
   if not exists (select 1 from information_schema.columns
                   where table_schema = 'public'
-                    and table_name = 'admin_users'
-                    and column_name = 'user_id') then
-    raise exception '04 abortado: admin_users sem coluna user_id. Rodar o 04b e reportar.';
-  end if;
-end $$;
-
--- ---------------------------------------------------------------------------
--- 1. Colunas das correções diretas + alinhamento do núcleo (aditivo,
---    guardado por existência da tabela)
--- ---------------------------------------------------------------------------
-
-do $$
-begin
-  if to_regclass('public.businesses') is not null then
-    alter table public.businesses
-      add column if not exists description text not null default '',
-      add column if not exists category text not null default 'comercio',

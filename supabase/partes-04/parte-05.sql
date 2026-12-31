@@ -1,3 +1,10 @@
+        or public.is_admin()
+      );
+  else
+    execute format(
+      'create policy events_read on public.events '
+      || 'for select to anon, authenticated '
+      || 'using (status = ''published'' or %s or public.is_admin())', v_org_cond);
   end if;
   execute format(
     'create policy events_insert on public.events '
@@ -126,3 +133,5 @@ end $$;
 -- deals/promos: público só com status publicado/aprovado (se existir).
 -- reviews: idem; sem status, privada do autor/admin. Autor não aprova a
 -- própria avaliação. submissions/owner_claims: privadas dono/admin, dono
+-- não se aprova; apagar claim é só admin. favorites/event_interests/
+-- promo_likes: privadas do dono/admin (contagem pública pelas views).

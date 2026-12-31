@@ -1,3 +1,20 @@
+                    and table_name = 'admin_users'
+                    and column_name = 'user_id') then
+    raise exception '04 abortado: admin_users sem coluna user_id. Rodar o 04b e reportar.';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 1. Colunas das correções diretas + alinhamento do núcleo (aditivo,
+--    guardado por existência da tabela)
+-- ---------------------------------------------------------------------------
+
+do $$
+begin
+  if to_regclass('public.businesses') is not null then
+    alter table public.businesses
+      add column if not exists description text not null default '',
+      add column if not exists category text not null default 'comercio',
       add column if not exists address_text text not null default '',
       add column if not exists neighborhood text not null default '',
       add column if not exists instagram_url text,
@@ -60,6 +77,7 @@
       add column if not exists account_type text not null default 'pf',
       add column if not exists display_name text not null default '',
       add column if not exists status text not null default 'active',
+      add column if not exists is_active boolean not null default true,
       add column if not exists role text not null default 'user',
       add column if not exists blocked_reason text,
       add column if not exists blocked_at timestamptz,
@@ -73,6 +91,8 @@
      where status is null or status::text not in ('active', 'blocked');
     update public.profiles set role = 'user'
      where role is null or role::text not in ('user', 'admin');
+    update public.profiles set is_active = (status = 'active')
+     where is_active is null;
     alter table public.profiles
       alter column account_type set default 'pf',
       alter column account_type set not null,
@@ -80,6 +100,8 @@
       alter column display_name set not null,
       alter column status set default 'active',
       alter column status set not null,
+      alter column is_active set default true,
+      alter column is_active set not null,
       alter column role set default 'user',
       alter column role set not null;
   end if;
@@ -101,16 +123,3 @@
   end if;
 
   if to_regclass('public.places') is not null then
-    alter table public.places
-      add column if not exists status text not null default 'draft',
-      add column if not exists created_at timestamptz not null default now(),
-      add column if not exists updated_at timestamptz not null default now();
-    update public.places set status = 'draft' where status is null;
-    alter table public.places
-      alter column status set default 'draft',
-      alter column status set not null;
-  end if;
-end $$;
-
--- Travas de vocabulário que faltarem (sem duplicar existentes). A de
--- neighborhood só entra se os dados atuais já couberem em 80 caracteres.

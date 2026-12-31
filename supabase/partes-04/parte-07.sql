@@ -1,6 +1,3 @@
-      -- notifications: destinatário lê/atualiza/apaga a própria; criar é
-      -- só administrador/servidor (ninguém forja aviso).
-      execute format('create policy %I on public.%I for select to authenticated '
                      || 'using (%s or public.is_admin())',
                      rec.tbl || '_read_hardened', rec.tbl, v_owner_cond);
       execute format('create policy %I on public.%I for insert to authenticated '
@@ -91,6 +88,11 @@ begin
     end loop;
     execute format('revoke all on table public.%I from public, anon, authenticated',
                    v_view.nome);
+    -- Explícito (achado da aplicação: as views de contagem tinham
+    -- TRUNCATE para anon): nenhuma escrita de cliente em view.
+    execute format('revoke insert, update, delete, truncate, references, trigger '
+                   || 'on table public.%I from public, anon, authenticated',
+                   v_view.nome);
     if v_view.nome in ('event_interest_counts', 'place_rating_summary',
                        'promo_like_counts') then
       execute format('grant select on public.%I to anon, authenticated', v_view.nome);
@@ -129,3 +131,11 @@ begin
   -- Funções do app, se existirem: ação de ADM só authenticated (confere
   -- is_admin() por dentro); is_admin/profile_is_active também anon,
   -- porque as políticas de leitura pública as chamam.
+  foreach v_sig in array array[
+    'public.admin_block_user(uuid, text)',
+    'public.admin_unblock_user(uuid)',
+    'public.admin_review_business(uuid, text)',
+    'public.admin_remove_event(uuid, text)',
+    'public.admin_review_report(uuid, text)',
+    'public.am_i_admin()',
+    'public.is_active_user()'

@@ -1,5 +1,3 @@
--- não se aprova; apagar claim é só admin. favorites/event_interests/
--- promo_likes: privadas do dono/admin (contagem pública pelas views).
 -- notifications: destinatário lê/atualiza/apaga a própria; criar é só
 -- admin/servidor. business_members: membro lê a própria; dono da empresa
 -- e admin escrevem. app_settings: só admin.
@@ -66,6 +64,15 @@ begin
                 when 'claimant_id' then 7 when 'submitted_by' then 8
                 when 'profile_id' then 9 else 10 end
      limit 1;
+
+    -- submissions: o dono real é user_id (achado da aplicação); mesmo
+    -- que exista submitted_by, ele não manda nas políticas.
+    if rec.tbl = 'submissions' and exists (
+         select 1 from information_schema.columns c
+          where c.table_schema = 'public' and c.table_name = 'submissions'
+            and c.column_name = 'user_id') then
+      v_owner_col := 'user_id';
+    end if;
 
     v_has_status := exists (select 1 from information_schema.columns c
                              where c.table_schema = 'public'
@@ -134,3 +141,6 @@ begin
                      || 'using (public.is_admin()) with check (public.is_admin())',
                      rec.tbl || '_admin_only', rec.tbl);
     elsif rec.kind = 'destinatario' then
+      -- notifications: destinatário lê/atualiza/apaga a própria; criar é
+      -- só administrador/servidor (ninguém forja aviso).
+      execute format('create policy %I on public.%I for select to authenticated '

@@ -1,11 +1,3 @@
-  foreach v_sig in array array[
-    'public.admin_block_user(uuid, text)',
-    'public.admin_unblock_user(uuid)',
-    'public.admin_review_business(uuid, text)',
-    'public.admin_remove_event(uuid, text)',
-    'public.admin_review_report(uuid, text)',
-    'public.am_i_admin()',
-    'public.is_active_user()'
   ] loop
     if to_regprocedure(v_sig) is not null then
       execute format('revoke all on function %s from public, anon', v_sig);
@@ -53,10 +45,11 @@ commit;
 --     revoke execute on functions from public, anon, authenticated;
 
 -- Conferência final: uma linha, só contagens/booleanos, sem dado pessoal.
--- Esperado: colunas_diretas_ok=true, admins_paralela_existe=false,
--- anon_em_privadas=0, anon_select_businesses_events=2,
--- authenticated_select_nucleo=4, tabelas_reais_com_rls =
--- tabelas_reais_existentes (17 neste banco), escrita_anon=0.
+-- Esperado: colunas_diretas_ok=true, profiles_is_active_ok=true,
+-- admins_paralela_existe=false, anon_em_privadas=0,
+-- anon_select_businesses_events=2, authenticated_select_nucleo=4,
+-- tabelas_reais_com_rls = tabelas_reais_existentes (17 neste banco),
+-- escrita_anon=0, escrita_anon_views=0.
 select
   (exists (select 1 from information_schema.columns
             where table_schema = 'public' and table_name = 'businesses'
@@ -66,6 +59,11 @@ select
                   and column_name in ('period', 'location_text')
                 group by table_name having count(*) = 2))
     as colunas_diretas_ok,
+  exists (select 1 from information_schema.columns
+           where table_schema = 'public' and table_name = 'profiles'
+             and column_name = 'is_active' and data_type = 'boolean'
+             and is_nullable = 'NO')
+    as profiles_is_active_ok,
   (to_regclass('public.admins') is not null) as admins_paralela_existe,
   (select count(*) from information_schema.role_table_grants
     where table_schema = 'public' and grantee in ('anon', 'PUBLIC')
@@ -111,4 +109,11 @@ select
                          'favorites','notifications','owner_claims','places',
                          'profiles','promo_likes','promos','reports',
                          'reviews','submissions'))
-    as escrita_anon;
+    as escrita_anon,
+  (select count(*) from information_schema.role_table_grants
+    where table_schema = 'public' and grantee in ('anon', 'PUBLIC')
+      and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE',
+                             'REFERENCES', 'TRIGGER')
+      and table_name in ('event_interest_counts', 'place_rating_summary',
+                         'promo_like_counts'))
+    as escrita_anon_views;

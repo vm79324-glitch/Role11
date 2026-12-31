@@ -1,3 +1,23 @@
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_tbl text;
+  v_pol record;
+  v_col record;
+begin
+  foreach v_tbl in array array[
+    'admin_users','app_settings','business_members','businesses','deals',
+    'event_interests','events','favorites','notifications','owner_claims',
+    'places','profiles','promo_likes','promos','reports','reviews',
+    'submissions',
+    'business_hours','interests','moderation_actions','payments',
+    'subscriptions'
+  ] loop
+    if to_regclass('public.' || v_tbl) is null then
+      continue;
+    end if;
+    execute format('alter table public.%I enable row level security', v_tbl);
     for v_pol in
       select policyname from pg_policies
        where schemaname = 'public' and tablename = v_tbl
@@ -121,10 +141,3 @@ begin
         (status = 'published' and (organizer_id is null
                                    or public.profile_is_active(organizer_id)))
         or organizer_id = auth.uid()
-        or public.is_admin()
-      );
-  else
-    execute format(
-      'create policy events_read on public.events '
-      || 'for select to anon, authenticated '
-      || 'using (status = ''published'' or %s or public.is_admin())', v_org_cond);
