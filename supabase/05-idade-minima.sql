@@ -1,4 +1,4 @@
--- Bora, Uruguaiana! — 05: idade mínima 14 anos (CORRIGIDO)
+-- Bora, Uruguaiana! — 05: idade mínima 14 anos (CORRIGIDO 2)
 -- Aplicar no SQL Editor do Supabase DEPOIS do 04 (endurecimento, já
 -- aplicado e conferido) e ANTES do 06. Aditivo, transacional e
 -- idempotente: não apaga tabela nem dado; rodar de novo não duplica.
@@ -18,6 +18,29 @@
 --   3. normaliza dados existentes e só então põe as travas;
 --   4. funções/policies/gatilhos por faixa.
 -- birth_date nunca é criada nem lida aqui.
+--
+-- Correção 2 (falha seguinte): ERROR 42P01 relation "public.posts"
+-- does not exist. Nenhum arquivo 05/06/07 menciona posts; a referência
+-- está num objeto legado do banco (gatilho/política/trava/default/
+-- event trigger com corpo plpgsql não validado). posts NÃO será criada
+-- (não está entre as 17 tabelas reais nem no desenho do app: sem feed
+-- de posts, sem chat em grupo). A seção 0 põe esse legado em
+-- quarentena antes de qualquer DML, e a seção 2b repete a quarentena
+-- depois do reparo de current_user_age(). UPDATE de normalização só
+-- roda se houver linha para corrigir (não dispara gatilho à toa).
+--
+-- Auditoria de referências deste arquivo contra as 17 tabelas reais
+-- (admin_users, app_settings, business_members, businesses, deals,
+-- event_interests, events, favorites, notifications, owner_claims,
+-- places, profiles, promo_likes, promos, reports, reviews,
+-- submissions): tabelas tocadas = profiles, events, businesses,
+-- places (todas reais, guardadas por to_regclass; profiles ausente
+-- aborta com aviso). Colunas: criadas aqui se faltarem
+-- (age_band/guardian_ack_at/age_declared_at/account_blocked/
+-- account_type/status/is_active; age_rating/has_alcohol) ou opcionais
+-- com guarda information_schema (events.period, businesses.category).
+-- Funções: auth.uid() (Supabase), is_admin() (04), current_user_age()
+-- legada opcional reparada se existir; as demais são criadas aqui.
 --
 -- Desenho (minimização, LGPD art. 14 + Lei 15.211/2025 ECA Digital):
 --   * profiles.age_band guarda SÓ a faixa ('14-17' ou '18+'). Menor de
@@ -45,6 +68,187 @@ begin;
 
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
+
+-- 0. Quarentena de legado quebrado (posts/birth_date/objeto inexistente) --
+-- Auditoria 2026-12-31 (2ª correção): aplicar o 05 falhou com
+-- ERROR 42P01 relation "public.posts" does not exist, embora NENHUM dos
+-- arquivos 05/06/07 mencione posts. Logo a referência está num objeto
+-- legado do banco (corpo plpgsql não é validado na criação): gatilho,
+-- política, trava, default ou event trigger cuja função lê uma tabela
+-- que não existe (posts não está entre as 17 tabelas reais e NÃO será
+-- criada: não pertence ao desenho do app). Qualquer DML/DDL que dispare
+-- esse objeto aborta a transação inteira.
+-- Esta quarentena, ANTES de qualquer DML nas tabelas do núcleo:
+--   * detecta função public cujo corpo referencia posts, birth_date ou
+--     public.<nome> que não é tabela/view/sequência, função nem tipo;
+--   * REMOVE gatilho/event trigger/política/trava/default que dependa
+--     dela (objeto quebrado: dispará-lo já falha hoje; removê-lo não
+--     apaga dado nenhum) e avisa por NOTICE o nome de cada um;
+--   * revoga execute (public/anon/authenticated) das funções quebradas
+--     que sobrarem sem uso, para cliente não chamá-las via RPC.
+-- Funções nossas/conhecidas (is_admin, protect_*, handle_new_user etc.)
+-- nunca entram na quarentena. current_user_age() só entra na 2ª passada
+-- (depois do reparo da seção 2): se o reparo funcionar, ela fica.
+create or replace function pg_temp.bora_legado_quebrado(p_src text)
+returns boolean
+language sql
+stable
+as $q$
+  select p_src ~ '\mposts\M'
+      or p_src ~ '\mbirth_date\M'
+      or exists (
+           select 1
+             from regexp_matches(lower(p_src),
+                                 'public\.([a-z_][a-z0-9_]*)', 'g') as m(ref)
+            where to_regclass('public.' || m.ref[1]) is null
+              and not exists (select 1 from pg_proc f
+                               join pg_namespace fn on fn.oid = f.pronamespace
+                              where fn.nspname = 'public'
+                                and f.proname = m.ref[1])
+              and not exists (select 1 from pg_type ty
+                               join pg_namespace tn on tn.oid = ty.typnamespace
+                              where tn.nspname = 'public'
+                                and ty.typname = m.ref[1]))
+$q$;
+
+create or replace function pg_temp.bora_quarentena(p_incluir_age boolean)
+returns void
+language plpgsql
+as $q$
+declare
+  v record;
+  v_nomes text[];
+  v_expr text;
+begin
+  select coalesce(array_agg(distinct p.proname), '{}'::text[])
+    into v_nomes
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public'
+     and p.proname not in ('is_admin', 'am_i_admin', 'is_active_user',
+       'profile_is_active', 'my_age_band', 'can_see_age_rating',
+       'can_participate', 'protect_age_band', 'sync_account_blocked',
+       'protect_profile_fields', 'protect_business_fields',
+       'protect_event_fields', 'prepare_profile_insert',
+       'handle_new_user')
+     and (p_incluir_age or p.proname <> 'current_user_age')
+     and pg_temp.bora_legado_quebrado(p.prosrc);
+  if coalesce(array_length(v_nomes, 1), 0) = 0 then
+    raise notice 'quarentena: nenhum objeto legado quebrado encontrado.';
+    return;
+  end if;
+  raise notice 'quarentena: funcoes legadas quebradas: %', v_nomes;
+
+  for v in
+    select e.evtname, p.proname
+      from pg_event_trigger e
+      join pg_proc p on p.oid = e.evtfoid
+     where p.proname = any (v_nomes)
+  loop
+    execute format('drop event trigger if exists %I', v.evtname);
+    raise notice 'quarentena: event trigger % removido (funcao %).',
+      v.evtname, v.proname;
+  end loop;
+
+  for v in
+    select t.tgname, c.relname as tabela, n.nspname as esquema, p.proname
+      from pg_trigger t
+      join pg_class c on c.oid = t.tgrelid
+      join pg_namespace n on n.oid = c.relnamespace
+      join pg_proc p on p.oid = t.tgfoid
+     where not t.tgisinternal
+       and n.nspname in ('public', 'auth')
+       and p.proname = any (v_nomes)
+  loop
+    execute format('drop trigger if exists %I on %I.%I',
+                   v.tgname, v.esquema, v.tabela);
+    raise notice 'quarentena: gatilho % em %.% removido (funcao %).',
+      v.tgname, v.esquema, v.tabela, v.proname;
+  end loop;
+
+  for v in
+    select schemaname, tablename, policyname,
+           coalesce(qual, '') || ' ' || coalesce(with_check, '') as expr
+      from pg_policies
+     where schemaname = 'public'
+  loop
+    if v.expr ~ '\mposts\M' or v.expr ~ '\mbirth_date\M'
+       or exists (select 1 from unnest(v_nomes) as nm
+                   where v.expr ~ ('\m' || nm || '\s*\(')) then
+      execute format('drop policy if exists %I on %I.%I',
+                     v.policyname, v.schemaname, v.tablename);
+      raise notice 'quarentena: politica % em % removida (legado quebrado).',
+        v.policyname, v.tablename;
+    end if;
+  end loop;
+
+  for v in
+    select c.conname, t.relname as tabela,
+           pg_get_constraintdef(c.oid) as def
+      from pg_constraint c
+      join pg_class t on t.oid = c.conrelid
+      join pg_namespace n on n.oid = t.relnamespace
+     where c.contype = 'c' and n.nspname = 'public'
+  loop
+    if v.def ~ '\mposts\M' or v.def ~ '\mbirth_date\M'
+       or exists (select 1 from unnest(v_nomes) as nm
+                   where v.def ~ ('\m' || nm || '\s*\(')) then
+      execute format('alter table public.%I drop constraint if exists %I',
+                     v.tabela, v.conname);
+      raise notice 'quarentena: trava % em % removida (legado quebrado).',
+        v.conname, v.tabela;
+    end if;
+  end loop;
+
+  for v in
+    select t.relname as tabela, a.attname as coluna,
+           pg_get_expr(d.adbin, d.adrelid) as expr
+      from pg_attrdef d
+      join pg_class t on t.oid = d.adrelid
+      join pg_namespace n on n.oid = t.relnamespace
+      join pg_attribute a on a.attrelid = t.oid and a.attnum = d.adnum
+     where n.nspname = 'public'
+  loop
+    if v.expr ~ '\mposts\M' or v.expr ~ '\mbirth_date\M'
+       or exists (select 1 from unnest(v_nomes) as nm
+                   where v.expr ~ ('\m' || nm || '\s*\(')) then
+      execute format('alter table public.%I alter column %I drop default',
+                     v.tabela, v.coluna);
+      raise notice 'quarentena: default de %.% removido (legado quebrado).',
+        v.tabela, v.coluna;
+    end if;
+  end loop;
+
+  for v in
+    select p.oid, p.proname,
+           pg_get_function_identity_arguments(p.oid) as args
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = any (v_nomes)
+  loop
+    if not exists (select 1 from pg_trigger t where t.tgfoid = v.oid)
+       and not exists (select 1 from pg_event_trigger e
+                        where e.evtfoid = v.oid)
+       and not exists (select 1 from pg_policies
+                        where schemaname = 'public'
+                          and (coalesce(qual, '') || ' '
+                               || coalesce(with_check, ''))
+                              ~ ('\m' || v.proname || '\s*\('))
+       and not exists (select 1 from pg_views
+                        where schemaname = 'public'
+                          and definition ~ ('\m' || v.proname || '\s*\('))
+    then
+      execute format(
+        'revoke all on function public.%I(%s) '
+        'from public, anon, authenticated', v.proname, v.args);
+      raise notice 'quarentena: execute revogado de %(%) (legado quebrado).',
+        v.proname, v.args;
+    end if;
+  end loop;
+end
+$q$;
+
+select pg_temp.bora_quarentena(false);
 
 -- 1. Colunas que faltam (só DDL; nenhum UPDATE ainda) ----------------------
 do $$
@@ -133,34 +337,65 @@ begin
   end loop;
 end $$;
 
+-- 2b. Quarentena, 2ª passada: agora incluindo current_user_age() se o
+-- reparo não a tiver curado (sobrecarga exótica). Se curou, ela fica.
+select pg_temp.bora_quarentena(true);
+
 -- 3. Normalização dos dados existentes (antes das travas) ------------------
 -- Valores fora do vocabulário viram o padrão mais protetivo; conteúdo
 -- com bebida/madrugada/bar vira 18+. Nenhuma linha é apagada.
 do $$
 begin
-  update public.profiles set age_band = null
-   where age_band is not null and age_band not in ('14-17', '18+');
+  -- UPDATE só se houver linha para corrigir: não dispara gatilho
+  -- legado (nem o nosso) à toa, e tabela vazia é pulada em silêncio.
+  if exists (select 1 from public.profiles
+              where age_band is not null
+                and age_band not in ('14-17', '18+')) then
+    update public.profiles set age_band = null
+     where age_band is not null and age_band not in ('14-17', '18+');
+  end if;
   -- Bloqueio legado (account_blocked) manda no status; e vice-versa.
-  update public.profiles
-     set status = 'blocked', is_active = false
-   where account_blocked and status <> 'blocked';
-  update public.profiles
-     set account_blocked = (status = 'blocked' or not coalesce(is_active, true))
-   where account_blocked is distinct from
-         (status = 'blocked' or not coalesce(is_active, true));
+  if exists (select 1 from public.profiles
+              where account_blocked and status <> 'blocked') then
+    update public.profiles
+       set status = 'blocked', is_active = false
+     where account_blocked and status <> 'blocked';
+  end if;
+  if exists (select 1 from public.profiles
+              where account_blocked is distinct from
+                    (status = 'blocked'
+                     or not coalesce(is_active, true))) then
+    update public.profiles
+       set account_blocked = (status = 'blocked'
+                              or not coalesce(is_active, true))
+     where account_blocked is distinct from
+           (status = 'blocked' or not coalesce(is_active, true));
+  end if;
   alter table public.profiles
     alter column account_blocked set default false,
     alter column account_blocked set not null;
 
   if to_regclass('public.events') is not null then
-    update public.events set has_alcohol = false where has_alcohol is null;
-    update public.events set age_rating = 14
-     where age_rating is null or age_rating not in (0, 14, 16, 18);
-    update public.events set age_rating = 18 where has_alcohol;
+    if exists (select 1 from public.events where has_alcohol is null) then
+      update public.events set has_alcohol = false where has_alcohol is null;
+    end if;
+    if exists (select 1 from public.events
+                where age_rating is null
+                   or age_rating not in (0, 14, 16, 18)) then
+      update public.events set age_rating = 14
+       where age_rating is null or age_rating not in (0, 14, 16, 18);
+    end if;
+    if exists (select 1 from public.events
+                where has_alcohol and age_rating <> 18) then
+      update public.events set age_rating = 18 where has_alcohol;
+    end if;
     if exists (select 1 from information_schema.columns
                 where table_schema = 'public' and table_name = 'events'
                   and column_name = 'period') then
-      update public.events set age_rating = 18 where period = 'madrugada';
+      if exists (select 1 from public.events
+                  where period = 'madrugada' and age_rating <> 18) then
+        update public.events set age_rating = 18 where period = 'madrugada';
+      end if;
     end if;
     alter table public.events
       alter column age_rating set default 14,
@@ -169,17 +404,32 @@ begin
       alter column has_alcohol set not null;
   end if;
   if to_regclass('public.businesses') is not null then
-    update public.businesses set has_alcohol = false where has_alcohol is null;
-    update public.businesses set age_rating = 14
-     where age_rating is null or age_rating not in (0, 14, 16, 18);
+    if exists (select 1 from public.businesses
+                where has_alcohol is null) then
+      update public.businesses set has_alcohol = false
+       where has_alcohol is null;
+    end if;
+    if exists (select 1 from public.businesses
+                where age_rating is null
+                   or age_rating not in (0, 14, 16, 18)) then
+      update public.businesses set age_rating = 14
+       where age_rating is null or age_rating not in (0, 14, 16, 18);
+    end if;
     if exists (select 1 from information_schema.columns
                 where table_schema = 'public' and table_name = 'businesses'
                   and column_name = 'category') then
-      update public.businesses
-         set has_alcohol = true, age_rating = 18
-       where category = 'bar_noite';
+      if exists (select 1 from public.businesses
+                  where category = 'bar_noite'
+                    and (not has_alcohol or age_rating <> 18)) then
+        update public.businesses
+           set has_alcohol = true, age_rating = 18
+         where category = 'bar_noite';
+      end if;
     end if;
-    update public.businesses set age_rating = 18 where has_alcohol;
+    if exists (select 1 from public.businesses
+                where has_alcohol and age_rating <> 18) then
+      update public.businesses set age_rating = 18 where has_alcohol;
+    end if;
     alter table public.businesses
       alter column age_rating set default 0,
       alter column age_rating set not null,
@@ -187,10 +437,19 @@ begin
       alter column has_alcohol set not null;
   end if;
   if to_regclass('public.places') is not null then
-    update public.places set has_alcohol = false where has_alcohol is null;
-    update public.places set age_rating = 14
-     where age_rating is null or age_rating not in (0, 14, 16, 18);
-    update public.places set age_rating = 18 where has_alcohol;
+    if exists (select 1 from public.places where has_alcohol is null) then
+      update public.places set has_alcohol = false where has_alcohol is null;
+    end if;
+    if exists (select 1 from public.places
+                where age_rating is null
+                   or age_rating not in (0, 14, 16, 18)) then
+      update public.places set age_rating = 14
+       where age_rating is null or age_rating not in (0, 14, 16, 18);
+    end if;
+    if exists (select 1 from public.places
+                where has_alcohol and age_rating <> 18) then
+      update public.places set age_rating = 18 where has_alcohol;
+    end if;
     alter table public.places
       alter column age_rating set default 0,
       alter column age_rating set not null,
@@ -244,6 +503,48 @@ begin
 end $$;
 
 -- 5. Funções de faixa -------------------------------------------------------
+
+-- is_admin() é do 04; se faltar (ordem trocada), cria a versão mínima
+-- a partir do que existir (admin_users e/ou profiles.role), para as
+-- funções/políticas abaixo não abortarem por função ausente.
+do $$
+declare
+  v_expr text;
+begin
+  if exists (select 1 from pg_proc p
+              join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname = 'is_admin'
+               and p.pronargs = 0) then
+    return;
+  end if;
+  raise notice 'is_admin() ausente (04 nao aplicado?): criando versao minima.';
+  if to_regclass('public.admin_users') is not null
+     and exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'profiles'
+                    and column_name = 'role') then
+    v_expr := 'exists (select 1 from public.admin_users a '
+           || 'where a.user_id = auth.uid()) or exists '
+           || '(select 1 from public.profiles p where p.id = auth.uid() '
+           || 'and p.role = ''admin'')';
+  elsif to_regclass('public.admin_users') is not null then
+    v_expr := 'exists (select 1 from public.admin_users a '
+           || 'where a.user_id = auth.uid())';
+  elsif exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'profiles'
+                   and column_name = 'role') then
+    v_expr := 'exists (select 1 from public.profiles p '
+           || 'where p.id = auth.uid() and p.role = ''admin'')';
+  else
+    v_expr := 'false';
+  end if;
+  execute format(
+    'create or replace function public.is_admin() returns boolean '
+    'language sql stable security definer set search_path = public '
+    'as $fn$ select auth.uid() is not null and (%s) $fn$', v_expr);
+  revoke all on function public.is_admin() from public;
+  grant execute on function public.is_admin() to anon, authenticated;
+end $$;
+
 create or replace function public.my_age_band()
 returns text
 language sql
@@ -410,7 +711,9 @@ end $$;
 -- 8. Conferência final (só contagens/flags, sem dado pessoal) ---------------
 -- Esperado: birth_date_existe=false, account_blocked_existe=true,
 -- tabelas_com_age_rating=3, current_user_age_sem_birth_date=true
--- (ou a função não existe), funcoes_legadas_com_birth_date=0.
+-- (ou a função não existe), funcoes_legadas_com_birth_date=0,
+-- gatilhos_legados_quebrados=0, politicas_com_posts=0.
+-- funcoes_legadas_quebradas pode ser > 0 (revogadas, sem uso).
 select
   exists (select 1 from information_schema.columns
            where table_schema = 'public' and table_name = 'profiles'
@@ -440,7 +743,30 @@ select
     as perfis_sem_faixa,
   (select count(*) from pg_policies
     where schemaname = 'public' and policyname like '%\_age\_gate\_%')
-    as politicas_idade;
+    as politicas_idade,
+  -- Quarentena: gatilhos/políticas quebrados devem ser 0. Funções
+  -- quebradas podem sobrar (execute revogado; ex.: admin_delete_content
+  -- antiga) — contagem informativa, não é falha.
+  (select count(*) from pg_trigger t
+     join pg_class c on c.oid = t.tgrelid
+     join pg_namespace n on n.oid = c.relnamespace
+     join pg_proc p on p.oid = t.tgfoid
+    where not t.tgisinternal and n.nspname in ('public', 'auth')
+      and pg_temp.bora_legado_quebrado(p.prosrc))
+    as gatilhos_legados_quebrados,
+  (select count(*) from pg_policies
+    where schemaname = 'public'
+      and (coalesce(qual, '') || ' ' || coalesce(with_check, ''))
+          ~ '\mposts\M')
+    as politicas_com_posts,
+  (select count(*) from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and pg_temp.bora_legado_quebrado(p.prosrc))
+    as funcoes_legadas_quebradas;
+
+drop function if exists pg_temp.bora_quarentena(boolean);
+drop function if exists pg_temp.bora_legado_quebrado(text);
 
 commit;
 

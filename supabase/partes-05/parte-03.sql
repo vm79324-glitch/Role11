@@ -1,135 +1,137 @@
--- 4. Travas de vocabulário --------------------------------------------------
-do $$
-declare
-  v record;
-begin
   for v in
-    select * from (values
-      ('profiles',   'profiles_age_band_check',
-       'age_band is null or age_band in (''14-17'', ''18+'')'),
-      ('events',     'events_age_rating_check',
-       'age_rating in (0, 14, 16, 18)'),
-      ('businesses', 'businesses_age_rating_check',
-       'age_rating in (0, 14, 16, 18)'),
-      ('places',     'places_age_rating_check',
-       'age_rating in (0, 14, 16, 18)'),
-      ('events',     'events_alcohol_age_check',
-       'not has_alcohol or age_rating = 18'),
-      ('businesses', 'businesses_alcohol_age_check',
-       'not has_alcohol or age_rating = 18'),
-      ('places',     'places_alcohol_age_check',
-       'not has_alcohol or age_rating = 18')
-    ) as t(tabela, trava, regra)
+    select t.relname as tabela, a.attname as coluna,
+           pg_get_expr(d.adbin, d.adrelid) as expr
+      from pg_attrdef d
+      join pg_class t on t.oid = d.adrelid
+      join pg_namespace n on n.oid = t.relnamespace
+      join pg_attribute a on a.attrelid = t.oid and a.attnum = d.adnum
+     where n.nspname = 'public'
   loop
-    if to_regclass('public.' || v.tabela) is not null
-       and not exists (select 1 from pg_constraint
-                        where conname = v.trava
-                          and conrelid = ('public.' || v.tabela)::regclass) then
-      execute format('alter table public.%I add constraint %I check (%s)',
-                     v.tabela, v.trava, v.regra);
+    if v.expr ~ '\mposts\M' or v.expr ~ '\mbirth_date\M'
+       or exists (select 1 from unnest(v_nomes) as nm
+                   where v.expr ~ ('\m' || nm || '\s*\(')) then
+      execute format('alter table public.%I alter column %I drop default',
+                     v.tabela, v.coluna);
+      raise notice 'quarentena: default de %.% removido (legado quebrado).',
+        v.tabela, v.coluna;
     end if;
   end loop;
-  if to_regclass('public.events') is not null
-     and exists (select 1 from information_schema.columns
-                  where table_schema = 'public' and table_name = 'events'
-                    and column_name = 'period')
-     and not exists (select 1 from pg_constraint
-                      where conname = 'events_madrugada_age_check'
-                        and conrelid = 'public.events'::regclass) then
+
+  for v in
+    select p.oid, p.proname,
+           pg_get_function_identity_arguments(p.oid) as args
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = any (v_nomes)
+  loop
+    if not exists (select 1 from pg_trigger t where t.tgfoid = v.oid)
+       and not exists (select 1 from pg_event_trigger e
+                        where e.evtfoid = v.oid)
+       and not exists (select 1 from pg_policies
+                        where schemaname = 'public'
+                          and (coalesce(qual, '') || ' '
+                               || coalesce(with_check, ''))
+                              ~ ('\m' || v.proname || '\s*\('))
+       and not exists (select 1 from pg_views
+                        where schemaname = 'public'
+                          and definition ~ ('\m' || v.proname || '\s*\('))
+    then
+      execute format(
+        'revoke all on function public.%I(%s) '
+        'from public, anon, authenticated', v.proname, v.args);
+      raise notice 'quarentena: execute revogado de %(%) (legado quebrado).',
+        v.proname, v.args;
+    end if;
+  end loop;
+end
+$q$;
+
+select pg_temp.bora_quarentena(false);
+
+-- 1. Colunas que faltam (só DDL; nenhum UPDATE ainda) ----------------------
+do $$
+begin
+  if to_regclass('public.profiles') is null then
+    raise exception '05 abortado: public.profiles nao existe. Rodar o 04b e reportar.';
+  end if;
+  alter table public.profiles
+    add column if not exists account_type text not null default 'pf',
+    add column if not exists status text not null default 'active',
+    add column if not exists is_active boolean not null default true,
+    add column if not exists age_band text,
+    add column if not exists guardian_ack_at timestamptz,
+    add column if not exists age_declared_at timestamptz,
+    add column if not exists account_blocked boolean not null default false;
+  if to_regclass('public.events') is not null then
     alter table public.events
-      add constraint events_madrugada_age_check
-      check (period <> 'madrugada' or age_rating = 18);
+      add column if not exists age_rating smallint not null default 14,
+      add column if not exists has_alcohol boolean not null default false;
+  end if;
+  if to_regclass('public.businesses') is not null then
+    alter table public.businesses
+      add column if not exists age_rating smallint not null default 0,
+      add column if not exists has_alcohol boolean not null default false;
+  end if;
+  if to_regclass('public.places') is not null then
+    alter table public.places
+      add column if not exists age_rating smallint not null default 0,
+      add column if not exists has_alcohol boolean not null default false;
   end if;
 end $$;
 
--- 5. Funções de faixa -------------------------------------------------------
-create or replace function public.my_age_band()
-returns text
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select p.age_band from public.profiles p where p.id = auth.uid()
-$$;
-
-create or replace function public.can_see_age_rating(p_rating smallint)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(p_rating, 14) <= 14
-      or public.my_age_band() = '18+'
-      or public.is_admin()
-$$;
-
--- Participar (marcar interesse, publicar) exige conta ativa, faixa
--- declarada e, para 14-17, ciência do responsável registrada.
-create or replace function public.can_participate()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select public.is_admin() or exists (
-    select 1 from public.profiles p
-     where p.id = auth.uid()
-       and p.status = 'active'
-       and coalesce(p.is_active, true)
-       and not coalesce(p.account_blocked, false)
-       and (p.age_band = '18+'
-            or (p.age_band = '14-17' and p.guardian_ack_at is not null)))
-$$;
-
-revoke execute on function public.my_age_band() from public;
-revoke execute on function public.can_see_age_rating(smallint) from public;
-revoke execute on function public.can_participate() from public;
-grant execute on function public.my_age_band() to anon, authenticated;
-grant execute on function public.can_see_age_rating(smallint)
-  to anon, authenticated;
-grant execute on function public.can_participate() to authenticated;
-
--- 6. Políticas restritivas por idade ---------------------------------------
--- RESTRICTIVE: somam-se (AND) às políticas permissivas do 04, sem
--- recriá-las. Leitura por faixa; escrita só até a própria faixa e só
--- participando (administrador passa por can_see/can_participate).
+-- 2. Reparo da função legada current_user_age() ----------------------------
+-- Se ela existir (qualquer sobrecarga em public), o corpo passa a ler
+-- SÓ profiles.age_band. Tipo de retorno e argumentos são preservados
+-- (CREATE OR REPLACE não muda assinatura); os grants existentes também
+-- são preservados, para não quebrar política legada que a chame como
+-- anon/authenticated. Sem faixa declarada, devolve null/false: nunca
+-- inventa idade. Se não existir, nada é criado com esse nome.
 do $$
 declare
-  v_tbl text;
+  v_fn record;
+  v_uid text;
+  v_expr text;
 begin
-  foreach v_tbl in array array['events', 'businesses', 'places'] loop
-    if to_regclass('public.' || v_tbl) is not null then
-      execute format('drop policy if exists %I on public.%I',
-                     v_tbl || '_age_gate_anon', v_tbl);
-      execute format(
-        'create policy %I on public.%I as restrictive for select '
-        'to anon using (age_rating <= 14)',
-        v_tbl || '_age_gate_anon', v_tbl);
-      execute format('drop policy if exists %I on public.%I',
-                     v_tbl || '_age_gate_auth', v_tbl);
-      execute format(
-        'create policy %I on public.%I as restrictive for select '
-        'to authenticated using (public.can_see_age_rating(age_rating))',
-        v_tbl || '_age_gate_auth', v_tbl);
-      execute format('drop policy if exists %I on public.%I',
-                     v_tbl || '_age_gate_insert', v_tbl);
-      execute format(
-        'create policy %I on public.%I as restrictive for insert '
-        'to authenticated with check (public.can_participate() '
-        'and public.can_see_age_rating(age_rating))',
-        v_tbl || '_age_gate_insert', v_tbl);
-      execute format('drop policy if exists %I on public.%I',
-                     v_tbl || '_age_gate_update', v_tbl);
-      execute format(
-        'create policy %I on public.%I as restrictive for update '
-        'to authenticated using (public.can_see_age_rating(age_rating)) '
-        'with check (public.can_participate() '
-        'and public.can_see_age_rating(age_rating))',
-        v_tbl || '_age_gate_update', v_tbl);
+  for v_fn in
+    select p.oid,
+           pg_get_function_identity_arguments(p.oid) as args,
+           p.pronargs as nargs,
+           format_type(p.prorettype, null) as rettype
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = 'current_user_age'
+  loop
+    if v_fn.nargs = 0 then
+      v_uid := 'auth.uid()';
+    elsif v_fn.nargs = 1 then
+      v_uid := '(select p2.id from public.profiles p2 where p2.id::text = $1::text)';
+    else
+      raise notice 'current_user_age(%) com % argumentos: nao reparada, auditar a mao.',
+        v_fn.args, v_fn.nargs;
+      continue;
     end if;
+    if v_fn.rettype in ('smallint', 'integer', 'bigint', 'numeric',
+                         'real', 'double precision') then
+      v_expr := 'case p.age_band when ''18+'' then 18 '
+             || 'when ''14-17'' then 14 else null end';
+    elsif v_fn.rettype in ('text', 'character varying', 'character') then
+      v_expr := 'p.age_band';
+    elsif v_fn.rettype = 'boolean' then
+      v_expr := 'coalesce(p.age_band = ''18+'', false)';
+    else
+      raise notice 'current_user_age(%) retorna %: nao reparada, auditar a mao.',
+        v_fn.args, v_fn.rettype;
+      continue;
+    end if;
+    execute format(
+      'create or replace function public.current_user_age(%s) '
+      || 'returns %s language sql stable security definer '
+      || 'set search_path = public as $fn$ '
+      || 'select %s from public.profiles p where p.id = %s '
+      || '$fn$',
+      v_fn.args, v_fn.rettype, v_expr, v_uid);
+    raise notice 'current_user_age(%) reparada: agora le so age_band.', v_fn.args;
   end loop;
 end $$;
 

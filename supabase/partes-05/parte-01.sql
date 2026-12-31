@@ -1,4 +1,4 @@
--- Bora, Uruguaiana! — 05: idade mínima 14 anos (CORRIGIDO)
+-- Bora, Uruguaiana! — 05: idade mínima 14 anos (CORRIGIDO 2)
 -- Aplicar no SQL Editor do Supabase DEPOIS do 04 (endurecimento, já
 -- aplicado e conferido) e ANTES do 06. Aditivo, transacional e
 -- idempotente: não apaga tabela nem dado; rodar de novo não duplica.
@@ -18,6 +18,29 @@
 --   3. normaliza dados existentes e só então põe as travas;
 --   4. funções/policies/gatilhos por faixa.
 -- birth_date nunca é criada nem lida aqui.
+--
+-- Correção 2 (falha seguinte): ERROR 42P01 relation "public.posts"
+-- does not exist. Nenhum arquivo 05/06/07 menciona posts; a referência
+-- está num objeto legado do banco (gatilho/política/trava/default/
+-- event trigger com corpo plpgsql não validado). posts NÃO será criada
+-- (não está entre as 17 tabelas reais nem no desenho do app: sem feed
+-- de posts, sem chat em grupo). A seção 0 põe esse legado em
+-- quarentena antes de qualquer DML, e a seção 2b repete a quarentena
+-- depois do reparo de current_user_age(). UPDATE de normalização só
+-- roda se houver linha para corrigir (não dispara gatilho à toa).
+--
+-- Auditoria de referências deste arquivo contra as 17 tabelas reais
+-- (admin_users, app_settings, business_members, businesses, deals,
+-- event_interests, events, favorites, notifications, owner_claims,
+-- places, profiles, promo_likes, promos, reports, reviews,
+-- submissions): tabelas tocadas = profiles, events, businesses,
+-- places (todas reais, guardadas por to_regclass; profiles ausente
+-- aborta com aviso). Colunas: criadas aqui se faltarem
+-- (age_band/guardian_ack_at/age_declared_at/account_blocked/
+-- account_type/status/is_active; age_rating/has_alcohol) ou opcionais
+-- com guarda information_schema (events.period, businesses.category).
+-- Funções: auth.uid() (Supabase), is_admin() (04), current_user_age()
+-- legada opcional reparada se existir; as demais são criadas aqui.
 --
 -- Desenho (minimização, LGPD art. 14 + Lei 15.211/2025 ECA Digital):
 --   * profiles.age_band guarda SÓ a faixa ('14-17' ou '18+'). Menor de
@@ -46,34 +69,14 @@ begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
--- 1. Colunas que faltam (só DDL; nenhum UPDATE ainda) ----------------------
-do $$
-begin
-  if to_regclass('public.profiles') is null then
-    raise exception '05 abortado: public.profiles nao existe. Rodar o 04b e reportar.';
-  end if;
-  alter table public.profiles
-    add column if not exists account_type text not null default 'pf',
-    add column if not exists status text not null default 'active',
-    add column if not exists is_active boolean not null default true,
-    add column if not exists age_band text,
-    add column if not exists guardian_ack_at timestamptz,
-    add column if not exists age_declared_at timestamptz,
-    add column if not exists account_blocked boolean not null default false;
-  if to_regclass('public.events') is not null then
-    alter table public.events
-      add column if not exists age_rating smallint not null default 14,
-      add column if not exists has_alcohol boolean not null default false;
-  end if;
-  if to_regclass('public.businesses') is not null then
-    alter table public.businesses
-      add column if not exists age_rating smallint not null default 0,
-      add column if not exists has_alcohol boolean not null default false;
-  end if;
-  if to_regclass('public.places') is not null then
-    alter table public.places
-      add column if not exists age_rating smallint not null default 0,
-      add column if not exists has_alcohol boolean not null default false;
-  end if;
-end $$;
-
+-- 0. Quarentena de legado quebrado (posts/birth_date/objeto inexistente) --
+-- Auditoria 2026-12-31 (2ª correção): aplicar o 05 falhou com
+-- ERROR 42P01 relation "public.posts" does not exist, embora NENHUM dos
+-- arquivos 05/06/07 mencione posts. Logo a referência está num objeto
+-- legado do banco (corpo plpgsql não é validado na criação): gatilho,
+-- política, trava, default ou event trigger cuja função lê uma tabela
+-- que não existe (posts não está entre as 17 tabelas reais e NÃO será
+-- criada: não pertence ao desenho do app). Qualquer DML/DDL que dispare
+-- esse objeto aborta a transação inteira.
+-- Esta quarentena, ANTES de qualquer DML nas tabelas do núcleo:
+--   * detecta função public cujo corpo referencia posts, birth_date ou

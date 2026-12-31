@@ -11,6 +11,15 @@
 -- Não depende de birth_date: idade é só faixa (age_band), e um teste
 -- confere que current_user_age() legada não lê mais birth_date.
 --
+-- Correção 2 (posts): teste de estrutura confere que não sobrou
+-- gatilho/política legado referenciando posts/birth_date/objeto
+-- inexistente (quarentena do 05/06); inserts temporários montam as
+-- colunas que existirem (display_name/name/title/role opcionais) e
+-- respeitam o tipo de events.id (text ou uuid). Auditoria contra as
+-- 17 tabelas reais: tocadas = profiles, events, event_interests,
+-- admin_users (reais); place_interests é do 06 (só to_regclass).
+-- Nenhuma referência a posts/admins/birth_date como objeto esperado.
+--
 -- Correção em relação à versão anterior: os resultados são gravados
 -- sempre como postgres (papel restaurado antes de inserir), porque
 -- anon/authenticated não têm INSERT na tabela temporária de
@@ -22,6 +31,29 @@ set local lock_timeout = '5s';
 set local statement_timeout = '60s';
 
 create temp table resultados (teste text, resultado text) on commit drop;
+
+-- Detector de legado quebrado (mesmo critério da quarentena do 05/06).
+create or replace function pg_temp.bora_legado_quebrado(p_src text)
+returns boolean
+language sql
+stable
+as $q$
+  select p_src ~ '\mposts\M'
+      or p_src ~ '\mbirth_date\M'
+      or exists (
+           select 1
+             from regexp_matches(lower(p_src),
+                                 'public\.([a-z_][a-z0-9_]*)', 'g') as m(ref)
+            where to_regclass('public.' || m.ref[1]) is null
+              and not exists (select 1 from pg_proc f
+                               join pg_namespace fn on fn.oid = f.pronamespace
+                              where fn.nspname = 'public'
+                                and f.proname = m.ref[1])
+              and not exists (select 1 from pg_type ty
+                               join pg_namespace tn on tn.oid = ty.typnamespace
+                              where tn.nspname = 'public'
+                                and ty.typname = m.ref[1]))
+$q$;
 
 -- 0. Estrutura do 05/06 presente? ------------------------------------------
 do $$
@@ -56,6 +88,20 @@ begin
                   and table_name in ('events', 'businesses', 'places')) = 3
          then 'PASSOU'
          else 'PULADO: SQL 05 ainda nao aplicado' end);
+  insert into resultados values ('sem gatilho/politica legado com posts/birth_date',
+    case when (select count(*) from pg_trigger t
+                 join pg_class c on c.oid = t.tgrelid
+                 join pg_namespace n on n.oid = c.relnamespace
+                 join pg_proc p on p.oid = t.tgfoid
+                where not t.tgisinternal
+                  and n.nspname in ('public', 'auth')
+                  and pg_temp.bora_legado_quebrado(p.prosrc)) = 0
+          and (select count(*) from pg_policies
+                where schemaname = 'public'
+                  and (coalesce(qual, '') || ' '
+                       || coalesce(with_check, '')) ~ '\mposts\M') = 0
+         then 'PASSOU'
+         else 'FALHOU: rodar o 05 corrigido 2 (quarentena)' end);
   insert into resultados values ('estruturas do 06 (kind/place_interests)',
     case when exists (select 1 from information_schema.columns
                        where table_schema = 'public'
@@ -75,12 +121,46 @@ declare
   v_bloq  uuid := gen_random_uuid();
   v_menor uuid := gen_random_uuid();
   v_ok boolean := true;
+  v_cols text[];
+  v_col text;
+  v_vals text[];
+  v_row text;
+  v_rows text[] := '{}';
+  v_rotulos text[] := array['TESTE comum (rollback)',
+                            'TESTE bloqueado (rollback)',
+                            'TESTE menor (rollback)'];
+  v_status text[] := array['active', 'blocked', 'active'];
+  i int;
 begin
   begin
-    insert into public.profiles (id, account_type, display_name, status)
-    values (v_comum, 'pf', 'TESTE comum (rollback)', 'active'),
-           (v_bloq,  'pf', 'TESTE bloqueado (rollback)', 'blocked'),
-           (v_menor, 'pf', 'TESTE menor (rollback)', 'active');
+    -- Só colunas que existirem (display_name/name/account_type/status
+    -- são opcionais no desenho antigo); id é a única obrigatória.
+    select coalesce(array_agg(column_name order by ordinal_position),
+                    '{}'::text[])
+      into v_cols
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'profiles'
+       and column_name in ('id', 'account_type', 'display_name',
+                           'name', 'status');
+    if not ('id' = any (v_cols)) then
+      raise exception 'profiles sem coluna id';
+    end if;
+    for i in 1..3 loop
+      v_vals := '{}';
+      foreach v_col in array v_cols loop
+        v_vals := v_vals || case v_col
+          when 'id' then '$' || i
+          when 'account_type' then '''pf'''
+          when 'status' then quote_literal(v_status[i])
+          else quote_literal(v_rotulos[i])
+        end;
+      end loop;
+      v_rows := v_rows || ('(' || array_to_string(v_vals, ', ') || ')');
+    end loop;
+    execute format('insert into public.profiles (%s) values %s',
+                   array_to_string(v_cols, ', '),
+                   array_to_string(v_rows, ', '))
+      using v_comum, v_bloq, v_menor;
   exception when others then
     v_ok := false;
     raise notice 'perfis temporarios nao criados (FK auth?): %', sqlerrm;
@@ -123,27 +203,41 @@ declare
   v_escreve text;
 begin
   perform set_config('role', 'anon', true);
-  begin
-    select count(*) into v from public.events where status::text = 'published';
-    v_le_roles := 'PASSOU';
-  exception when others then
-    v_le_roles := 'FALHOU: ' || sqlerrm;
-  end;
-  begin
-    select count(*) into v from public.profiles;
-    v_le_perfis := case when v = 0 then 'PASSOU' else 'FALHOU' end;
-  exception when insufficient_privilege then
-    v_le_perfis := 'PASSOU';
-  when others then
-    v_le_perfis := 'FALHOU: ' || sqlerrm;
-  end;
-  begin
-    insert into public.event_interests (user_id, event_id)
-    values (gen_random_uuid(), 'teste-rollback');
-    v_escreve := 'FALHOU';
-  exception when others then
-    v_escreve := 'PASSOU';
-  end;
+  if to_regclass('public.events') is null then
+    v_le_roles := 'PULADO: events nao existe';
+  else
+    begin
+      execute 'select count(*) from public.events '
+           || 'where status::text = ''published''' into v;
+      v_le_roles := 'PASSOU';
+    exception when others then
+      v_le_roles := 'FALHOU: ' || sqlerrm;
+    end;
+  end if;
+  if to_regclass('public.profiles') is null then
+    v_le_perfis := 'PULADO: profiles nao existe';
+  else
+    begin
+      select count(*) into v from public.profiles;
+      v_le_perfis := case when v = 0 then 'PASSOU' else 'FALHOU' end;
+    exception when insufficient_privilege then
+      v_le_perfis := 'PASSOU';
+    when others then
+      v_le_perfis := 'FALHOU: ' || sqlerrm;
+    end;
+  end if;
+  if to_regclass('public.event_interests') is null then
+    v_escreve := 'PULADO: event_interests nao existe';
+  else
+    begin
+      execute 'insert into public.event_interests (user_id, event_id) '
+           || 'values ($1, $2)'
+        using gen_random_uuid(), 'teste-rollback';
+      v_escreve := 'FALHOU';
+    exception when others then
+      v_escreve := 'PASSOU';
+    end;
+  end if;
   perform set_config('role', 'postgres', true);
   insert into resultados values
     ('visitante le roles publicados', v_le_roles),
@@ -167,6 +261,12 @@ declare
   v_tem_idade boolean := exists (select 1 from information_schema.columns
     where table_schema = 'public' and table_name = 'events'
       and column_name = 'age_rating');
+  v_id_tipo text;
+  v_cols text[];
+  v_col text;
+  v_vals text[];
+  v_rows text[] := '{}';
+  i int;
 begin
   if current_setting('teste.perfis_ok', true) <> 'true' then
     insert into resultados values ('usuario comum/bloqueado/menor',
@@ -177,17 +277,43 @@ begin
   -- Rolês publicados temporários (somem no rollback). Se a tabela
   -- exigir coluna que não conhecemos, os testes viram PULADO.
   begin
-    if v_tem_idade then
-      execute 'insert into public.events (id, title, status, age_rating) '
-           || 'values ($1, ''TESTE rollback'', ''published'', 14), '
-           || '($2, ''TESTE 18+ rollback'', ''published'', 18) '
-           || 'on conflict (id) do nothing'
-        using v_evento, v_evento18;
-    else
-      insert into public.events (id, title, status)
-      values (v_evento, 'TESTE rollback', 'published')
-      on conflict (id) do nothing;
+    -- Tipo real de events.id (text no desenho antigo, uuid no novo) e
+    -- só colunas que existirem (title/name/status/age_rating).
+    select format_type(a.atttypid, a.atttypmod) into v_id_tipo
+      from pg_attribute a
+     where a.attrelid = 'public.events'::regclass
+       and a.attname = 'id' and not a.attisdropped;
+    if v_id_tipo = 'uuid' then
+      v_evento := gen_random_uuid()::text;
+      v_evento18 := gen_random_uuid()::text;
     end if;
+    select coalesce(array_agg(column_name order by ordinal_position),
+                    '{}'::text[])
+      into v_cols
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'events'
+       and column_name in ('id', 'title', 'name', 'status', 'age_rating');
+    if not ('id' = any (v_cols)) then
+      raise exception 'events sem coluna id';
+    end if;
+    for i in 1..2 loop
+      v_vals := '{}';
+      foreach v_col in array v_cols loop
+        v_vals := v_vals || case v_col
+          when 'id' then '$' || i
+          when 'status' then '''published'''
+          when 'age_rating' then (case when i = 1 then '14' else '18' end)
+          else quote_literal(case when i = 1 then 'TESTE rollback'
+                                  else 'TESTE 18+ rollback' end)
+        end;
+      end loop;
+      v_rows := v_rows || ('(' || array_to_string(v_vals, ', ') || ')');
+    end loop;
+    execute format('insert into public.events (%s) values %s '
+                   'on conflict (id) do nothing',
+                   array_to_string(v_cols, ', '),
+                   array_to_string(v_rows, ', '))
+      using v_evento, v_evento18;
   exception when others then
     insert into resultados values ('usuario comum/bloqueado/menor',
       'PULADO: nao criou role temporario (' || sqlerrm || ')');

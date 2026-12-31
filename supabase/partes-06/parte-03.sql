@@ -1,95 +1,121 @@
-  alter table public.event_interests enable row level security;
-  revoke all on table public.event_interests from public, anon, authenticated;
-  grant select, insert, update, delete on public.event_interests to authenticated;
-  drop policy if exists event_interests_read_own on public.event_interests;
-  create policy event_interests_read_own on public.event_interests
-    for select to authenticated
-    using (user_id = auth.uid() or public.is_admin());
-  -- A subconsulta em events passa pelo RLS + trava de idade do 05:
-  -- menor não marca interesse em rolê 16+/18+ nem em rascunho.
-  drop policy if exists event_interests_insert_own on public.event_interests;
-  execute format(
-    'create policy event_interests_insert_own on public.event_interests '
-    || 'for insert to authenticated with check (user_id = auth.uid() and %s '
-    || 'and exists (select 1 from public.events e '
-    || 'where e.id::text = event_interests.event_id::text '
-    || 'and e.status::text = ''published''))', v_participa);
-  drop policy if exists event_interests_update_own on public.event_interests;
-  execute format(
-    'create policy event_interests_update_own on public.event_interests '
-    || 'for update to authenticated '
-    || 'using (user_id = auth.uid() or public.is_admin()) '
-    || 'with check (user_id = auth.uid() and %s '
-    || 'and exists (select 1 from public.events e '
-    || 'where e.id::text = event_interests.event_id::text '
-    || 'and e.status::text = ''published''))', v_participa);
-  drop policy if exists event_interests_delete_own on public.event_interests;
-  create policy event_interests_delete_own on public.event_interests
-    for delete to authenticated
-    using (user_id = auth.uid() or public.is_admin());
+-- 0b. Expressão de participação (05) com fallback para o 04 ----------------
+-- Guardada em GUC local para as políticas dinâmicas abaixo.
+do $$
+begin
+  if exists (select 1 from pg_proc p
+              join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname = 'can_participate'
+               and p.pronargs = 0) then
+    perform set_config('bora.participa', 'public.can_participate()', true);
+  elsif exists (select 1 from pg_proc p
+                 join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'public'
+                  and p.proname = 'is_active_user' and p.pronargs = 0) then
+    raise notice 'can_participate() ausente (05 nao aplicado?): usando is_active_user().';
+    perform set_config('bora.participa', 'public.is_active_user()', true);
+  else
+    raise notice 'can_participate()/is_active_user() ausentes: participacao sem trava extra (rodar 04/05).';
+    perform set_config('bora.participa', 'true', true);
+  end if;
 end $$;
 
--- 3. Interesse em lugar (ponto turístico/arredores) -------------------------
--- place_id nasce com o MESMO tipo de places.id (text ou uuid, conforme
--- o banco real): FK entre tipos diferentes abortaria a transação.
+-- 1. Lugares: colunas do app + leitura pública só do publicado ------------
 do $$
 declare
-  v_participa text := current_setting('bora.participa', true);
-  v_place_id_type text;
+  v_cols text;
+  v_pol record;
 begin
-  if to_regclass('public.places') is null
-     or to_regclass('public.profiles') is null then
-    raise notice 'places/profiles ausentes: place_interests nao criada.';
-    return;
-  end if;
-  select format_type(a.atttypid, a.atttypmod) into v_place_id_type
-    from pg_attribute a
-   where a.attrelid = 'public.places'::regclass
-     and a.attname = 'id' and not a.attisdropped;
-  if v_place_id_type is null then
-    raise notice 'places sem coluna id: place_interests nao criada.';
-    return;
-  end if;
-  execute format(
-    'create table if not exists public.place_interests ('
-    || 'user_id uuid not null references public.profiles (id) on delete cascade, '
-    || 'place_id %s not null references public.places (id) on delete cascade, '
-    || 'kind text not null default ''interesse'' '
-    || 'check (kind in (''vou'', ''interesse'')), '
-    || 'created_at timestamptz not null default now(), '
-    || 'primary key (user_id, place_id))', v_place_id_type);
-  alter table public.place_interests
-    add column if not exists kind text not null default 'interesse',
-    add column if not exists created_at timestamptz not null default now();
-  update public.place_interests
-     set kind = 'interesse' where kind is null or kind not in ('vou', 'interesse');
+  if to_regclass('public.places') is not null then
+    alter table public.places
+      add column if not exists detail text not null default '',
+      add column if not exists location_text text not null default '',
+      add column if not exists kind text not null default 'turismo',
+      add column if not exists photo_url text,
+      add column if not exists status text not null default 'draft',
+      add column if not exists age_rating smallint not null default 0,
+      add column if not exists has_alcohol boolean not null default false;
+    -- Backfill a partir das colunas antigas, só onde estiver vazio.
+    if exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'places'
+                  and column_name = 'note') then
+      if exists (select 1 from public.places
+                  where coalesce(detail, '') = '' and note is not null) then
+        update public.places
+           set detail = coalesce(nullif(detail, ''), note, '');
+      end if;
+    end if;
+    if exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'places'
+                  and column_name = 'address') then
+      if exists (select 1 from public.places
+                  where coalesce(location_text, '') = ''
+                    and address is not null) then
+        update public.places
+           set location_text = coalesce(nullif(location_text, ''), address, '');
+      end if;
+    end if;
+    if exists (select 1 from public.places
+                where kind not in ('turismo', 'arredores')
+                   or status::text not in
+                      ('draft', 'published', 'approved', 'removed')) then
+      update public.places
+         set kind = case when kind in ('turismo', 'arredores')
+                         then kind else 'turismo' end,
+             status = case when status::text in
+                                ('draft', 'published', 'approved', 'removed')
+                           then status else 'draft' end;
+    end if;
+    if not exists (select 1 from pg_constraint
+                    where conname = 'places_kind_check'
+                      and conrelid = 'public.places'::regclass) then
+      alter table public.places add constraint places_kind_check
+        check (kind in ('turismo', 'arredores'));
+    end if;
+    if not exists (select 1 from pg_constraint
+                    where conname = 'places_photo_url_check'
+                      and conrelid = 'public.places'::regclass) then
+      alter table public.places add constraint places_photo_url_check
+        check (photo_url is null or photo_url ~ '^https://');
+    end if;
 
-  alter table public.place_interests enable row level security;
-  revoke all on table public.place_interests from public, anon, authenticated;
-  grant select, insert, update, delete on public.place_interests to authenticated;
-  drop policy if exists place_interests_read_own on public.place_interests;
-  create policy place_interests_read_own on public.place_interests
-    for select to authenticated
-    using (user_id = auth.uid() or public.is_admin());
-  drop policy if exists place_interests_insert_own on public.place_interests;
-  execute format(
-    'create policy place_interests_insert_own on public.place_interests '
-    || 'for insert to authenticated with check (user_id = auth.uid() and %s '
-    || 'and exists (select 1 from public.places p '
-    || 'where p.id::text = place_interests.place_id::text '
-    || 'and p.status::text in (''published'', ''approved'')))', v_participa);
-  drop policy if exists place_interests_update_own on public.place_interests;
-  execute format(
-    'create policy place_interests_update_own on public.place_interests '
-    || 'for update to authenticated '
-    || 'using (user_id = auth.uid() or public.is_admin()) '
-    || 'with check (user_id = auth.uid() and %s '
-    || 'and exists (select 1 from public.places p '
-    || 'where p.id::text = place_interests.place_id::text '
-    || 'and p.status::text in (''published'', ''approved'')))', v_participa);
-  drop policy if exists place_interests_delete_own on public.place_interests;
-  create policy place_interests_delete_own on public.place_interests
-    for delete to authenticated
-    using (user_id = auth.uid() or public.is_admin());
+    alter table public.places enable row level security;
+    -- Leitura pública sem colunas sensíveis: só colunas seguras que
+    -- existirem (inclui age_rating/has_alcohol, que as políticas
+    -- restritivas do 05 leem). Escrita continua só do administrador.
+    select string_agg(quote_ident(column_name), ', ' order by ordinal_position)
+      into v_cols
+      from information_schema.columns
+     where table_schema = 'public' and table_name = 'places'
+       and column_name in ('id', 'name', 'cat', 'area', 'note', 'tag',
+                           'address', 'detail', 'location_text', 'kind',
+                           'photo_url', 'status', 'age_rating', 'has_alcohol',
+                           'lat', 'lng', 'created_at', 'updated_at');
+    execute 'revoke all on table public.places from public, anon, authenticated';
+    execute format('grant select (%s) on public.places to anon, authenticated', v_cols);
+    execute 'grant insert, update, delete on public.places to authenticated';
+    -- Derruba TODA política antiga da tabela (permissiva extra se soma
+    -- em OR e furaria a trava), menos as restritivas de idade do 05.
+    for v_pol in
+      select policyname from pg_policies
+       where schemaname = 'public' and tablename = 'places'
+         and policyname not like '%\_age\_gate\_%'
+    loop
+      execute format('drop policy %I on public.places', v_pol.policyname);
+    end loop;
+    drop policy if exists places_read on public.places;
+    create policy places_read on public.places
+      for select to anon, authenticated
+      using (status::text in ('published', 'approved') or public.is_admin());
+    drop policy if exists places_write_admin on public.places;
+    create policy places_write_admin on public.places
+      for insert to authenticated with check (public.is_admin());
+    drop policy if exists places_update_admin on public.places;
+    create policy places_update_admin on public.places
+      for update to authenticated
+      using (public.is_admin()) with check (public.is_admin());
+    drop policy if exists places_delete_admin on public.places;
+    create policy places_delete_admin on public.places
+      for delete to authenticated using (public.is_admin());
+  end if;
 end $$;
 

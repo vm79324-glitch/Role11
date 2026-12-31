@@ -1,111 +1,121 @@
--- 7. Gatilhos de proteção ---------------------------------------------------
-create or replace function public.protect_age_band()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  -- Empresa só com 18+.
-  if new.account_type = 'empresa' and coalesce(new.age_band, '') <> '18+' then
-    raise exception 'Conta de empresa exige faixa etária 18+.'
-      using errcode = 'check_violation';
-  end if;
-  if tg_op = 'INSERT' then
-    if new.age_band is not null and new.age_declared_at is null then
-      new.age_declared_at := now();
-    end if;
-    return new;
-  end if;
-  -- Adolescente não se promove a 18+ sozinho; só o administrador corrige.
-  if old.age_band = '14-17' and new.age_band = '18+'
-     and not public.is_admin() then
-    raise exception 'Troca de faixa etária de adolescente exige o administrador.'
-      using errcode = 'check_violation';
-  end if;
-  if new.age_band is distinct from old.age_band then
-    new.age_declared_at := now();
-  end if;
-  return new;
-end $$;
+-- 2b. Quarentena, 2ª passada: agora incluindo current_user_age() se o
+-- reparo não a tiver curado (sobrecarga exótica). Se curou, ela fica.
+select pg_temp.bora_quarentena(true);
 
--- Espelho account_blocked <-> status/is_active. Nome zz_ de propósito:
--- gatilhos BEFORE disparam em ordem alfabética, então este roda DEPOIS
--- de protect_age_band/protect_profile (04) e espelha o estado final —
--- inclusive bloqueio/desbloqueio pelas funções admin_* do 03, que só
--- mexem em status.
-create or replace function public.sync_account_blocked()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if tg_op = 'UPDATE'
-     and new.account_blocked is distinct from old.account_blocked
-     and new.status is not distinct from old.status
-     and new.is_active is not distinct from old.is_active then
-    -- Mudou só o espelho (código legado): ele manda no status.
-    new.status := case when new.account_blocked then 'blocked' else 'active' end;
-    new.is_active := not new.account_blocked;
-  else
-    new.account_blocked :=
-      (new.status = 'blocked' or not coalesce(new.is_active, true));
-  end if;
-  return new;
-end $$;
-
+-- 3. Normalização dos dados existentes (antes das travas) ------------------
+-- Valores fora do vocabulário viram o padrão mais protetivo; conteúdo
+-- com bebida/madrugada/bar vira 18+. Nenhuma linha é apagada.
 do $$
 begin
-  drop trigger if exists protect_age_band on public.profiles;
-  create trigger protect_age_band
-    before insert or update on public.profiles
-    for each row execute function public.protect_age_band();
-  drop trigger if exists zz_sync_account_blocked on public.profiles;
-  create trigger zz_sync_account_blocked
-    before insert or update on public.profiles
-    for each row execute function public.sync_account_blocked();
-  -- Cliente declara a própria faixa e a ciência do responsável;
-  -- age_declared_at/account_blocked/status nunca pelo cliente.
-  grant insert (age_band, guardian_ack_at) on public.profiles to authenticated;
-  grant update (age_band, guardian_ack_at) on public.profiles to authenticated;
+  -- UPDATE só se houver linha para corrigir: não dispara gatilho
+  -- legado (nem o nosso) à toa, e tabela vazia é pulada em silêncio.
+  if exists (select 1 from public.profiles
+              where age_band is not null
+                and age_band not in ('14-17', '18+')) then
+    update public.profiles set age_band = null
+     where age_band is not null and age_band not in ('14-17', '18+');
+  end if;
+  -- Bloqueio legado (account_blocked) manda no status; e vice-versa.
+  if exists (select 1 from public.profiles
+              where account_blocked and status <> 'blocked') then
+    update public.profiles
+       set status = 'blocked', is_active = false
+     where account_blocked and status <> 'blocked';
+  end if;
+  if exists (select 1 from public.profiles
+              where account_blocked is distinct from
+                    (status = 'blocked'
+                     or not coalesce(is_active, true))) then
+    update public.profiles
+       set account_blocked = (status = 'blocked'
+                              or not coalesce(is_active, true))
+     where account_blocked is distinct from
+           (status = 'blocked' or not coalesce(is_active, true));
+  end if;
+  alter table public.profiles
+    alter column account_blocked set default false,
+    alter column account_blocked set not null;
+
+  if to_regclass('public.events') is not null then
+    if exists (select 1 from public.events where has_alcohol is null) then
+      update public.events set has_alcohol = false where has_alcohol is null;
+    end if;
+    if exists (select 1 from public.events
+                where age_rating is null
+                   or age_rating not in (0, 14, 16, 18)) then
+      update public.events set age_rating = 14
+       where age_rating is null or age_rating not in (0, 14, 16, 18);
+    end if;
+    if exists (select 1 from public.events
+                where has_alcohol and age_rating <> 18) then
+      update public.events set age_rating = 18 where has_alcohol;
+    end if;
+    if exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'events'
+                  and column_name = 'period') then
+      if exists (select 1 from public.events
+                  where period = 'madrugada' and age_rating <> 18) then
+        update public.events set age_rating = 18 where period = 'madrugada';
+      end if;
+    end if;
+    alter table public.events
+      alter column age_rating set default 14,
+      alter column age_rating set not null,
+      alter column has_alcohol set default false,
+      alter column has_alcohol set not null;
+  end if;
+  if to_regclass('public.businesses') is not null then
+    if exists (select 1 from public.businesses
+                where has_alcohol is null) then
+      update public.businesses set has_alcohol = false
+       where has_alcohol is null;
+    end if;
+    if exists (select 1 from public.businesses
+                where age_rating is null
+                   or age_rating not in (0, 14, 16, 18)) then
+      update public.businesses set age_rating = 14
+       where age_rating is null or age_rating not in (0, 14, 16, 18);
+    end if;
+    if exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'businesses'
+                  and column_name = 'category') then
+      if exists (select 1 from public.businesses
+                  where category = 'bar_noite'
+                    and (not has_alcohol or age_rating <> 18)) then
+        update public.businesses
+           set has_alcohol = true, age_rating = 18
+         where category = 'bar_noite';
+      end if;
+    end if;
+    if exists (select 1 from public.businesses
+                where has_alcohol and age_rating <> 18) then
+      update public.businesses set age_rating = 18 where has_alcohol;
+    end if;
+    alter table public.businesses
+      alter column age_rating set default 0,
+      alter column age_rating set not null,
+      alter column has_alcohol set default false,
+      alter column has_alcohol set not null;
+  end if;
+  if to_regclass('public.places') is not null then
+    if exists (select 1 from public.places where has_alcohol is null) then
+      update public.places set has_alcohol = false where has_alcohol is null;
+    end if;
+    if exists (select 1 from public.places
+                where age_rating is null
+                   or age_rating not in (0, 14, 16, 18)) then
+      update public.places set age_rating = 14
+       where age_rating is null or age_rating not in (0, 14, 16, 18);
+    end if;
+    if exists (select 1 from public.places
+                where has_alcohol and age_rating <> 18) then
+      update public.places set age_rating = 18 where has_alcohol;
+    end if;
+    alter table public.places
+      alter column age_rating set default 0,
+      alter column age_rating set not null,
+      alter column has_alcohol set default false,
+      alter column has_alcohol set not null;
+  end if;
 end $$;
 
--- 8. Conferência final (só contagens/flags, sem dado pessoal) ---------------
--- Esperado: birth_date_existe=false, account_blocked_existe=true,
--- tabelas_com_age_rating=3, current_user_age_sem_birth_date=true
--- (ou a função não existe), funcoes_legadas_com_birth_date=0.
-select
-  exists (select 1 from information_schema.columns
-           where table_schema = 'public' and table_name = 'profiles'
-             and column_name = 'birth_date') as birth_date_existe,
-  exists (select 1 from information_schema.columns
-           where table_schema = 'public' and table_name = 'profiles'
-             and column_name = 'account_blocked') as account_blocked_existe,
-  (select count(*) from information_schema.columns
-    where table_schema = 'public' and column_name = 'age_rating'
-      and table_name in ('events', 'businesses', 'places'))
-    as tabelas_com_age_rating,
-  not exists (select 1 from pg_proc p
-               join pg_namespace n on n.oid = p.pronamespace
-              where n.nspname = 'public'
-                and p.proname = 'current_user_age'
-                and p.prosrc ilike '%birth_date%')
-    as current_user_age_sem_birth_date,
-  (select count(*) from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname = 'public' and p.prosrc ilike '%birth_date%')
-    as funcoes_legadas_com_birth_date,
-  (select count(*) from public.profiles where age_band = '14-17')
-    as perfis_14_17,
-  (select count(*) from public.profiles where age_band = '18+')
-    as perfis_18_mais,
-  (select count(*) from public.profiles where age_band is null)
-    as perfis_sem_faixa,
-  (select count(*) from pg_policies
-    where schemaname = 'public' and policyname like '%\_age\_gate\_%')
-    as politicas_idade;
-
-commit;
-
-notify pgrst, 'reload schema';
