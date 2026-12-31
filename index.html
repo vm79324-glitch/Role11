@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1226">
-<meta name="description" content="Bora, Uruguaiana! Rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, organizados por dia, noite e madrugada.">
+<meta name="description" content="Bora, Uruguaiana! O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, organizados por dia, noite e madrugada.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Bora, Uruguaiana!</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -86,15 +88,15 @@
   <section id="mapa" aria-labelledby="titulo-mapa">
     <h2 id="titulo-mapa">Mapa da cidade</h2>
     <p>Enquanto o mapa dentro do aplicativo não fica pronto, dá para abrir Uruguaiana no mapa aberto:</p>
-    <p><a class="botao-link" href="https://www.openstreetmap.org/search?query=Uruguaiana%2C%20RS" target="_blank" rel="noopener">Abrir o mapa de Uruguaiana</a></p>
+    <p><a class="botao-link" href="https://www.openstreetmap.org/search?query=Uruguaiana%2C%20RS" target="_blank" rel="noopener noreferrer">Abrir o mapa de Uruguaiana</a></p>
   </section>
 
   <section id="anunciar" aria-labelledby="titulo-anunciar">
     <h2 id="titulo-anunciar">Anunciar um rolê ou evento</h2>
     <p>Anunciar custa <strong>R$ 5</strong>. Empresas têm mensalidade com desconto para manter o estabelecimento na plataforma, com os horários sempre atualizados.</p>
-    <form id="form-anuncio">
+    <form id="form-anuncio" autocomplete="off">
       <label>Nome do rolê ou evento
-        <input name="titulo" required maxlength="80" placeholder="Ex.: Encontro de rimas na praça">
+        <input name="titulo" required minlength="3" maxlength="80" placeholder="Ex.: Encontro de rimas na praça">
       </label>
       <label>Período
         <select name="periodo">
@@ -115,13 +117,13 @@
         </select>
       </label>
       <label>Local (bairro ou ponto de referência)
-        <input name="local" required maxlength="80" placeholder="Ex.: Praça Barão do Rio Branco">
+        <input name="local" required minlength="3" maxlength="80" placeholder="Ex.: Praça Barão do Rio Branco">
       </label>
       <label>Horário
-        <input name="horario" required maxlength="30" placeholder="Ex.: sábado, 19h">
+        <input name="horario" required minlength="3" maxlength="30" placeholder="Ex.: sábado, 19h">
       </label>
       <button type="submit" class="botao-principal">Publicar anúncio — R$ 5</button>
-      <p class="aviso">Demonstração: nenhum pagamento é cobrado nesta versão. O anúncio de exemplo aparece na lista de rolês só neste aparelho.</p>
+      <p class="aviso">Demonstração: nenhum pagamento é cobrado nesta versão e nenhum Pix é pedido aqui. O anúncio de exemplo aparece na lista de rolês só neste aparelho. Não coloque telefone, endereço de casa, documento ou link no anúncio.</p>
       <p id="anuncio-msg" role="status"></p>
     </form>
   </section>
@@ -135,23 +137,31 @@
     </div>
     <form id="form-conta">
       <label id="rotulo-nome">Teu nome ou apelido
-        <input name="nome" required maxlength="60" autocomplete="name">
+        <input name="nome" required minlength="2" maxlength="60" autocomplete="name">
       </label>
       <label>E-mail
         <input name="email" type="email" required maxlength="80" autocomplete="email">
       </label>
       <div id="campos-empresa" hidden>
         <label>Nome do estabelecimento
-          <input name="estabelecimento" maxlength="80">
+          <input name="estabelecimento" maxlength="80" autocomplete="organization">
         </label>
         <label>Horário de funcionamento
           <input name="horarios" maxlength="120" placeholder="Ex.: seg a sáb, 8h às 18h">
         </label>
       </div>
       <button type="submit" class="botao-principal">Salvar neste aparelho</button>
-      <p class="aviso">Demonstração local: nada é enviado para servidor nesta versão e nenhuma senha é pedida aqui. O cadastro de verdade, com login seguro, entra na próxima etapa.</p>
+      <p class="aviso">Demonstração local: nada é enviado para servidor nesta versão, o e-mail não fica guardado e nenhuma senha ou documento é pedido aqui. O cadastro de verdade, com login seguro, entra na próxima etapa.</p>
       <p id="conta-msg" role="status"></p>
     </form>
+  </section>
+
+  <section id="privacidade" aria-labelledby="titulo-privacidade">
+    <h2 id="titulo-privacidade">Privacidade e segurança</h2>
+    <p>Nesta versão de demonstração, o aplicativo <strong>não pede senha, documento nem pagamento</strong> e não envia teus dados para servidor. As marcações “Vou ir”/“Tenho interesse”, os anúncios de exemplo e o nome salvo ficam só neste aparelho.</p>
+    <p>Se alguém pedir senha, código ou Pix em nome do Bora, Uruguaiana!, desconfia: nesta etapa isso não faz parte do aplicativo.</p>
+    <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
+    <p id="privacidade-msg" role="status"></p>
   </section>
 </main>
 

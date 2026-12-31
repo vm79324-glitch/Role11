@@ -1,7 +1,9 @@
 "use strict";
-/* Service worker básico: guarda a casca do aplicativo para abrir offline. */
-const CACHE = "bora-uruguaiana-v1";
+/* Service worker: guarda só a casca do próprio aplicativo para abrir
+   offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
+const CACHE = "bora-uruguaiana-v2";
 const ARQUIVOS = ["./", "index.html", "styles.css", "app.js", "manifest.webmanifest", "icon.svg"];
+const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 
 self.addEventListener("install", evento => {
   evento.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ARQUIVOS)));
@@ -17,8 +19,24 @@ self.addEventListener("activate", evento => {
 });
 
 self.addEventListener("fetch", evento => {
-  if (evento.request.method !== "GET") return;
+  const url = new URL(evento.request.url);
+  /* Só o próprio endereço do aplicativo entra no cache. Pedidos para outros
+     sites passam direto, sem guardar nada. */
+  if (evento.request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (evento.request.mode === "navigate") {
+    evento.respondWith(
+      fetch(evento.request).catch(() => caches.match("index.html"))
+    );
+    return;
+  }
+  if (!CAMINHOS.has(url.pathname)) return;
   evento.respondWith(
-    caches.match(evento.request).then(resposta => resposta || fetch(evento.request))
+    caches.match(evento.request).then(resposta => resposta || fetch(evento.request).then(rede => {
+      if (rede.ok && rede.type === "basic") {
+        const copia = rede.clone();
+        caches.open(CACHE).then(cache => cache.put(evento.request, copia));
+      }
+      return rede;
+    }))
   );
 });

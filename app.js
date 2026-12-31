@@ -67,22 +67,96 @@ const ARREDORES = [
 ];
 
 const CHAVE_ESTADO = "bora-uruguaiana-v1";
+const MAX_ANUNCIOS_LOCAIS = 20;
+
+/* Tudo que volta do armazenamento do aparelho é tratado como não confiável:
+   só entra no estado o que passar nestas conferências (tipo, tamanho e
+   valores permitidos). Isso impede que um dado adulterado no aparelho vire
+   HTML/script na tela ou quebre o aplicativo. */
+function textoLimpo(valor, maximo) {
+  return typeof valor === "string" ? valor.replace(/\s+/g, " ").trim().slice(0, maximo) : "";
+}
+function idSeguro(valor) {
+  return typeof valor === "string" && /^[a-z0-9-]{1,60}$/.test(valor) ? valor : null;
+}
+function contagemSegura(valor) {
+  const n = Number(valor);
+  return Number.isFinite(n) ? Math.min(100000, Math.max(0, Math.floor(n))) : 0;
+}
+function anuncioSeguro(bruto) {
+  if (!bruto || typeof bruto !== "object") return null;
+  const id = idSeguro(bruto.id);
+  const titulo = textoLimpo(bruto.titulo, 80);
+  const local = textoLimpo(bruto.local, 110);
+  const horario = textoLimpo(bruto.horario, 30);
+  if (!id || titulo.length < 3 || local.length < 3 || horario.length < 3) return null;
+  if (!Object.prototype.hasOwnProperty.call(TIPOS, bruto.tipo)) return null;
+  if (!Object.prototype.hasOwnProperty.call(PERIODOS, bruto.periodo)) return null;
+  return { id, titulo, local, horario, tipo: bruto.tipo, periodo: bruto.periodo,
+           vao: contagemSegura(bruto.vao), interesse: contagemSegura(bruto.interesse) };
+}
+function estadoSeguro(bruto) {
+  const limpo = { marcas: {}, anuncios: [], conta: null };
+  if (!bruto || typeof bruto !== "object") return limpo;
+  if (bruto.marcas && typeof bruto.marcas === "object") {
+    for (const [id, marca] of Object.entries(bruto.marcas)) {
+      if (idSeguro(id) && (marca === "vou" || marca === "interesse")) limpo.marcas[id] = marca;
+    }
+  }
+  if (Array.isArray(bruto.anuncios)) {
+    const vistos = new Set();
+    for (const item of bruto.anuncios) {
+      const anuncio = anuncioSeguro(item);
+      if (anuncio && !vistos.has(anuncio.id)) { vistos.add(anuncio.id); limpo.anuncios.push(anuncio); }
+      if (limpo.anuncios.length >= MAX_ANUNCIOS_LOCAIS) break;
+    }
+  }
+  if (bruto.conta && typeof bruto.conta === "object") {
+    const tipo = bruto.conta.tipo === "empresa" ? "empresa" : "pf";
+    const nome = textoLimpo(bruto.conta.nome, 60);
+    /* O e-mail não é guardado nesta etapa (minimização de dados). */
+    if (nome.length >= 2) {
+      limpo.conta = { tipo, nome,
+        estabelecimento: textoLimpo(bruto.conta.estabelecimento, 80),
+        horarios: textoLimpo(bruto.conta.horarios, 120) };
+    }
+  }
+  return limpo;
+}
 function lerEstado() {
-  try { return JSON.parse(localStorage.getItem(CHAVE_ESTADO)) || {}; }
-  catch (e) { return {}; }
+  try { return estadoSeguro(JSON.parse(localStorage.getItem(CHAVE_ESTADO))); }
+  catch (e) { return estadoSeguro(null); }
 }
 function salvarEstado(estado) {
-  try { localStorage.setItem(CHAVE_ESTADO, JSON.stringify(estado)); } catch (e) { /* sem armazenamento */ }
+  try { localStorage.setItem(CHAVE_ESTADO, JSON.stringify(estadoSeguro(estado))); }
+  catch (e) { /* sem armazenamento */ }
 }
 let estado = lerEstado();
-estado.marcas = estado.marcas || {};       // id -> "vou" | "interesse"
-estado.anuncios = estado.anuncios || [];   // anúncios de exemplo criados neste aparelho
-estado.conta = estado.conta || null;
 
-const PALAVROES = ["palavrao1", "palavrao2"]; // lista real entra com a moderação do servidor
+/* Filtro de palavrões e abuso básico desta etapa (a moderação de verdade,
+   no servidor, entra com o backend). Compara sem acento e desfaz truques
+   comuns de escrita, como trocar letra por número. */
+const PALAVROES = ["merda", "porra", "caralho", "puta", "puto", "viado", "buceta",
+  "cuzao", "fodase", "foda", "cacete", "desgraca", "arrombado", "corno",
+  "babaca", "idiota", "otario", "lixo humano"];
+function normalizar(texto) {
+  return String(texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a")
+    .replace(/5/g, "s").replace(/7/g, "t").replace(/@/g, "a").replace(/\$/g, "s")
+    .replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+}
 function temPalavrao(texto) {
-  const t = " " + texto.toLowerCase() + " ";
-  return PALAVROES.some(p => t.includes(p));
+  const t = " " + normalizar(texto) + " ";
+  const colado = t.replace(/ /g, "");
+  return PALAVROES.some(p => t.includes(" " + p + " ") || colado.includes(p.replace(/ /g, "")));
+}
+/* Anúncio público não é lugar de dado pessoal nem de link: barra endereço de
+   site, e-mail, telefone e número de documento digitados nos campos. */
+function temDadoPessoalOuLink(texto) {
+  const t = String(texto);
+  if (/(https?:\/\/|www\.|\.com\b|\.br\b|@)/i.test(t)) return true;
+  const digitos = t.replace(/\D/g, "");
+  return digitos.length >= 8;
 }
 function escapar(texto) {
   return String(texto).replace(/[&<>"']/g, c => ({
@@ -95,8 +169,8 @@ function botoes(id, vao, interesse) {
   const totalVao = vao + (marca === "vou" ? 1 : 0);
   const totalInteresse = interesse + (marca === "interesse" ? 1 : 0);
   return `<div class="acoes">
-      <button type="button" data-marcar="vou" data-id="${id}" class="${marca === "vou" ? "marcado-vou" : ""}">Vou ir</button>
-      <button type="button" data-marcar="interesse" data-id="${id}" class="${marca === "interesse" ? "marcado-interesse" : ""}">Tenho interesse</button>
+      <button type="button" data-marcar="vou" data-id="${escapar(id)}" aria-pressed="${marca === "vou"}" class="${marca === "vou" ? "marcado-vou" : ""}">Vou ir</button>
+      <button type="button" data-marcar="interesse" data-id="${escapar(id)}" aria-pressed="${marca === "interesse"}" class="${marca === "interesse" ? "marcado-interesse" : ""}">Tenho interesse</button>
     </div>
     <p class="contagem">${totalVao} pessoas irão · ${totalInteresse} têm interesse <span>(exemplo)</span></p>`;
 }
@@ -111,8 +185,8 @@ function desenharRoles() {
     (filtroTipo === "todos" || r.tipo === filtroTipo));
   document.getElementById("lista-roles").innerHTML = visiveis.map(r => `
     <article class="cartao">
-      <span class="etiqueta cat-${r.tipo}">${TIPOS[r.tipo] || r.tipo}</span>
-      <span class="etiqueta periodo-${r.periodo}">${PERIODOS[r.periodo] || r.periodo}</span>
+      <span class="etiqueta cat-${escapar(r.tipo)}">${escapar(TIPOS[r.tipo] || "")}</span>
+      <span class="etiqueta periodo-${escapar(r.periodo)}">${escapar(PERIODOS[r.periodo] || "")}</span>
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
@@ -188,21 +262,36 @@ document.addEventListener("click", evento => {
 document.getElementById("form-anuncio").addEventListener("submit", evento => {
   evento.preventDefault();
   const dados = new FormData(evento.target);
-  const titulo = String(dados.get("titulo") || "").trim();
+  const titulo = textoLimpo(String(dados.get("titulo") || ""), 80);
+  const local = textoLimpo(String(dados.get("local") || ""), 80);
+  const horario = textoLimpo(String(dados.get("horario") || ""), 30);
   const msg = document.getElementById("anuncio-msg");
-  if (temPalavrao(titulo)) {
-    msg.textContent = "O título tem palavrão. Ajusta o texto e tenta de novo.";
+  if (titulo.length < 3 || local.length < 3 || horario.length < 3) {
+    msg.textContent = "Preenche nome, local e horário do rolê para continuar.";
     return;
   }
-  estado.anuncios.unshift({
+  if (temPalavrao(titulo + " " + local)) {
+    msg.textContent = "O texto tem palavrão. Ajusta e tenta de novo.";
+    return;
+  }
+  if (temDadoPessoalOuLink(titulo + " " + local + " " + horario)) {
+    msg.textContent = "Não coloca telefone, documento, e-mail ou link no anúncio. Usa só o nome do lugar e o horário.";
+    return;
+  }
+  const anuncio = anuncioSeguro({
     id: "anuncio-" + Date.now(),
     titulo,
     tipo: String(dados.get("tipo")),
     periodo: String(dados.get("periodo")),
-    local: String(dados.get("local") || "").trim() + " (anúncio de exemplo)",
-    horario: String(dados.get("horario") || "").trim(),
+    local: local + " (anúncio de exemplo)",
+    horario,
     vao: 0, interesse: 0
   });
+  if (!anuncio) {
+    msg.textContent = "Confere os campos do anúncio e tenta de novo.";
+    return;
+  }
+  estado.anuncios = [anuncio].concat(estado.anuncios).slice(0, MAX_ANUNCIOS_LOCAIS);
   salvarEstado(estado);
   evento.target.reset();
   filtroPeriodo = "todos"; filtroTipo = "todos";
@@ -216,17 +305,36 @@ document.getElementById("form-anuncio").addEventListener("submit", evento => {
 document.getElementById("form-conta").addEventListener("submit", evento => {
   evento.preventDefault();
   const dados = new FormData(evento.target);
-  const tipo = document.querySelector(".filtro-conta.ativo").dataset.conta;
+  const tipo = document.querySelector(".filtro-conta.ativo").dataset.conta === "empresa" ? "empresa" : "pf";
+  const nome = textoLimpo(String(dados.get("nome") || ""), 60);
+  const email = String(dados.get("email") || "").trim();
+  const msg = document.getElementById("conta-msg");
+  if (nome.length < 2 || temPalavrao(nome)) {
+    msg.textContent = "Confere o nome e tenta de novo.";
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 80) {
+    msg.textContent = "Confere o e-mail e tenta de novo.";
+    return;
+  }
+  /* Minimização: o e-mail é conferido, mas não fica guardado nesta etapa. */
   estado.conta = {
     tipo,
-    nome: String(dados.get("nome") || "").trim(),
-    email: String(dados.get("email") || "").trim(),
-    estabelecimento: String(dados.get("estabelecimento") || "").trim(),
-    horarios: String(dados.get("horarios") || "").trim()
+    nome,
+    estabelecimento: textoLimpo(String(dados.get("estabelecimento") || ""), 80),
+    horarios: textoLimpo(String(dados.get("horarios") || ""), 120)
   };
   salvarEstado(estado);
-  document.getElementById("conta-msg").textContent =
-    "Salvo neste aparelho. O cadastro com login seguro entra na próxima etapa.";
+  msg.textContent =
+    "Salvo neste aparelho, sem guardar teu e-mail. O cadastro com login seguro entra na próxima etapa.";
+});
+
+document.getElementById("apagar-dados").addEventListener("click", () => {
+  estado = estadoSeguro(null);
+  try { localStorage.removeItem(CHAVE_ESTADO); } catch (e) { /* sem armazenamento */ }
+  desenharTudo();
+  document.getElementById("privacidade-msg").textContent =
+    "Pronto: marcações, anúncios de exemplo e nome salvo foram apagados deste aparelho.";
 });
 
 desenharTudo();

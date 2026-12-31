@@ -1,6 +1,6 @@
 # Bora, Uruguaiana!
 
-Aplicativo local em desenvolvimento para descobrir o que acontece em Uruguaiana/RS.
+O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS.
 
 **Do mate na beira do rio à rima na praça: a cidade inteira, em um rolê só.**
 
@@ -18,6 +18,13 @@ Tudo organizado por dia, noite e madrugada, com visual jovem e fácil de usar no
 ## Estado do projeto
 
 Primeira versão instalável (PWA) em construção. Nesta etapa os rolês, estabelecimentos e contagens são exemplos rotulados, nada é cobrado e nenhum dado sai do aparelho. Login seguro, dados reais e pagamento entram nas próximas etapas.
+
+## Privacidade e segurança nesta etapa
+
+- Nenhuma senha, documento ou pagamento é pedido.
+- O e-mail digitado na tela de conta é conferido, mas não fica guardado.
+- Marcações, anúncios de exemplo e nome salvo ficam só no aparelho e podem ser apagados no próprio aplicativo, na seção “Privacidade e segurança”.
+- Nenhuma senha, chave ou segredo fica neste repositório. Para relatar um problema, veja [SECURITY.md](SECURITY.md).
 
 ## Como testar
 
