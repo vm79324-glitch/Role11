@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0b1226"/>
+  <circle cx="392" cy="118" r="42" fill="#ffb02e"/>
+  <path d="M64 330 L176 190 L256 286 L336 190 L448 330" fill="none" stroke="#3aa0ff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 392 q48 -34 96 0 t96 0 t96 0 t96 0" fill="none" stroke="#2ee6c8" stroke-width="26" stroke-linecap="round"/>
+  <text x="256" y="150" text-anchor="middle" font-family="system-ui, sans-serif" font-size="92" font-weight="800" fill="#f2f5ff">U</text>
+</svg>

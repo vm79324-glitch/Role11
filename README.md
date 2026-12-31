@@ -1,17 +1,30 @@
-# Uruguaiana
+# Bora, Uruguaiana!
 
 Aplicativo local em desenvolvimento para descobrir o que acontece em Uruguaiana/RS.
 
-## O que o aplicativo vai reunir
+**Do mate na beira do rio à rima na praça: a cidade inteira, em um rolê só.**
 
-- Rolês e eventos
-- Estabelecimentos e horários de funcionamento
-- Pontos turísticos
-- Arredores que valem a estrada
-- Mapa da cidade
+## O que o aplicativo reúne
 
-Tudo organizado por dia, noite e madrugada, com visual jovem e fácil de usar no celular.
+- **Rolês e eventos** — passeio de bicicleta, encontro de jovens, encontro de rimas, curso de qualificação, palestra no Teatro Rosalina e mais, com filtro por tipo e contagem de quantas pessoas irão.
+- **Estabelecimentos** — separados em durante o dia, à noite e de madrugada, sempre com horário de funcionamento.
+- **Pontos turísticos** e **arredores que valem a estrada** — com botões "Vou ir" e "Tenho interesse".
+- **Mapa da cidade**.
+- **Anunciar** um rolê ou evento por R$ 5; empresas têm mensalidade com desconto.
+- **Conta** de pessoa física ou empresa.
+
+Tudo organizado por dia, noite e madrugada, com visual jovem e fácil de usar no celular, sem chat em grupo.
 
 ## Estado do projeto
 
-Em construção. Este repositório guarda o código do aplicativo e o histórico das versões.
+Primeira versão instalável (PWA) em construção. Nesta etapa os rolês, estabelecimentos e contagens são exemplos rotulados, nada é cobrado e nenhum dado sai do aparelho. Login seguro, dados reais e pagamento entram nas próximas etapas.
+
+## Como testar
+
+Sirva esta pasta com qualquer servidor de arquivos estáticos e abra no navegador do celular ou do computador:
+
+```bash
+python3 -m http.server 8000
+```
+
+Depois acesse `http://localhost:8000`. No celular, o navegador oferece instalar o aplicativo na tela inicial.
