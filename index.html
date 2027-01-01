@@ -43,6 +43,19 @@
     <p class="aviso">Versão inicial em construção: quando houver rolê, estabelecimento ou lugar <strong>real publicado no servidor</strong>, ele aparece com contagem real; enquanto não houver, a tela mostra <strong>exemplos rotulados</strong> de como vai funcionar.</p>
   </section>
 
+  <section id="buscar" aria-labelledby="titulo-buscar">
+    <h2 id="titulo-buscar">Buscar na cidade</h2>
+    <p>Procura em rolês, estabelecimentos, pontos turísticos e arredores ao mesmo tempo. Pode digitar sem acento: “praca”, “cafe”, “rimas”.</p>
+    <label> O que tu procura?
+      <input type="search" id="campo-busca" placeholder="Ex.: café, praça, padaria, rimas…" autocomplete="off" maxlength="60">
+    </label>
+    <div class="acoes">
+      <button type="button" id="limpar-busca" class="botao-secundario" hidden>Limpar busca</button>
+    </div>
+    <p id="busca-msg" class="aviso" role="status"></p>
+    <p id="compartilhar-msg" class="aviso" role="status"></p>
+  </section>
+
   <section id="roles" aria-labelledby="titulo-roles">
     <h2 id="titulo-roles">Rolês e eventos</h2>
     <div class="filtros" role="group" aria-label="Filtrar por período">
@@ -70,23 +83,29 @@
   <section id="estabelecimentos" aria-labelledby="titulo-estabelecimentos">
     <h2 id="titulo-estabelecimentos">Estabelecimentos</h2>
     <p id="estab-fonte" class="aviso" role="status">Exemplos de como cada estabelecimento vai aparecer, com horário de funcionamento. Os lugares reais entram depois da confirmação de cada empresa.</p>
-    <h3 class="periodo periodo-dia">Durante o dia</h3>
+    <div class="filtros" role="group" aria-label="Filtrar estabelecimentos">
+      <button type="button" id="filtro-abertos" aria-pressed="false">Só abertos agora</button>
+    </div>
+    <h3 class="periodo periodo-dia" id="estab-titulo-dia">Durante o dia</h3>
     <div id="estab-dia" class="grade"></div>
-    <h3 class="periodo periodo-noite">À noite</h3>
+    <h3 class="periodo periodo-noite" id="estab-titulo-noite">À noite</h3>
     <div id="estab-noite" class="grade"></div>
-    <h3 class="periodo periodo-madrugada">De madrugada</h3>
+    <h3 class="periodo periodo-madrugada" id="estab-titulo-madrugada">De madrugada</h3>
     <div id="estab-madrugada" class="grade"></div>
+    <p id="estab-vazio" class="aviso" hidden>Nenhum estabelecimento neste filtro. Limpa a busca ou desliga “Só abertos agora”.</p>
   </section>
 
   <section id="turismo" aria-labelledby="titulo-turismo">
     <h2 id="titulo-turismo">Pontos turísticos</h2>
     <p id="turismo-fonte" class="aviso" role="status"></p>
     <div id="lista-turismo" class="grade"></div>
+    <p id="turismo-vazio" class="aviso" hidden>Nenhum ponto turístico nesta busca.</p>
   </section>
 
   <section id="arredores" aria-labelledby="titulo-arredores">
     <h2 id="titulo-arredores">Arredores — vale a estrada</h2>
     <div id="lista-arredores" class="grade"></div>
+    <p id="arredores-vazio" class="aviso" hidden>Nenhum lugar dos arredores nesta busca.</p>
   </section>
 
   <section id="mapa" aria-labelledby="titulo-mapa">

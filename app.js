@@ -335,6 +335,49 @@ function avisoFonte(id, texto) {
   if (el) el.textContent = texto;
 }
 
+/* Busca na cidade inteira + compartilhar. A busca compara sem acento e
+   exige todas as palavras digitadas; ela roda depois do filtro de idade,
+   então nunca revela conteúdo 16+/18+ para quem não pode ver. Compartilhar
+   usa a folha do aparelho quando existe; senão copia o link da seção. */
+let termoBusca = "";
+let soAbertosAgora = false;
+function normalizarBusca(texto) {
+  return String(texto || "").toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function combinaBusca(...campos) {
+  if (!termoBusca) return true;
+  const texto = normalizarBusca(campos.join(" "));
+  return termoBusca.split(" ").every(palavra => texto.includes(palavra));
+}
+function botaoCompartilhar(titulo, texto, secao) {
+  return `<div class="acoes"><button type="button" class="botao-compartilhar" data-compartilhar data-compartilhar-titulo="${escapar(titulo)}" data-compartilhar-texto="${escapar(texto)}" data-compartilhar-secao="${escapar(secao)}">Compartilhar</button></div>`;
+}
+async function compartilhar(botao) {
+  const titulo = botao.dataset.compartilharTitulo || "Bora, Uruguaiana!";
+  const texto = botao.dataset.compartilharTexto || titulo;
+  const secao = /^[a-z-]{1,30}$/.test(botao.dataset.compartilharSecao || "")
+    ? botao.dataset.compartilharSecao : "sobre";
+  const url = window.location.origin + window.location.pathname + "#" + secao;
+  const msg = document.getElementById("compartilhar-msg");
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: titulo + " — Bora, Uruguaiana!", text: texto, url });
+      return;
+    }
+    throw new Error("sem folha de compartilhamento");
+  } catch (e) {
+    if (e && e.name === "AbortError") return; /* pessoa cancelou */
+    try {
+      await navigator.clipboard.writeText(texto + " " + url);
+      if (msg) msg.textContent = "Link copiado! Cola onde quiser compartilhar.";
+    } catch (e2) {
+      if (msg) msg.textContent = "Não consegui copiar automaticamente. Copia este link: " + url;
+    }
+  }
+}
+
 let filtroPeriodo = "todos";
 let filtroTipo = "todos";
 
@@ -346,7 +389,8 @@ function desenharRoles() {
   const todos = (reais || ROLES_EXEMPLO).concat(estado.anuncios);
   const visiveis = todos.filter(r => podeVerIdade(r.idade) &&
     (filtroPeriodo === "todos" || r.periodo === filtroPeriodo) &&
-    (filtroTipo === "todos" || r.tipo === filtroTipo));
+    (filtroTipo === "todos" || r.tipo === filtroTipo) &&
+    combinaBusca(r.titulo, r.local, r.horario, TIPOS[r.tipo], PERIODOS[r.periodo]));
   document.getElementById("lista-roles").innerHTML = visiveis.map(r => `
     <article class="cartao">
       <span class="etiqueta cat-${escapar(r.tipo)}">${escapar(TIPOS[r.tipo] || "")}</span>
@@ -356,6 +400,7 @@ function desenharRoles() {
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento")}
+      ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (rolê de exemplo)") + " · Bora, Uruguaiana!", "roles")}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("");
   document.getElementById("roles-vazio").hidden = visiveis.length > 0;
@@ -369,9 +414,16 @@ function desenharEstabelecimentos() {
     ? "Estabelecimentos reais aprovados no servidor."
     : "Estabelecimentos reais de Uruguaiana, conferidos em " + CONFERIDO_EM +
       " na fonte oficial de turismo da Prefeitura. Foto da fachada entra quando o dono enviar ou autorizar — por enquanto, o botão abre o lugar no Google Maps.");
+  let totalEstab = 0;
   for (const periodo of ["dia", "noite", "madrugada"]) {
+    const doPeriodo = lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade) &&
+      combinaBusca(e.nome, e.categoria, e.detalhe, e.endereco, e.horario) &&
+      (!soAbertosAgora || estadoAberto(e).startsWith("Aberto")));
+    totalEstab += doPeriodo.length;
+    const tituloPeriodo = document.getElementById("estab-titulo-" + periodo);
+    if (tituloPeriodo) tituloPeriodo.hidden = doPeriodo.length === 0;
     document.getElementById("estab-" + periodo).innerHTML =
-      lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade)).map(e => {
+      doPeriodo.map(e => {
         const aberto = estadoAberto(e);
         const foto = e.foto && /^https:\/\//.test(e.foto)
           ? `<div class="foto foto-real"><img src="${escapar(e.foto)}" alt="Fachada de ${escapar(e.nome)}" loading="lazy"></div>` +
@@ -389,38 +441,83 @@ function desenharEstabelecimentos() {
             ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer">Ver no Google Maps</a>` : ""}
             ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}">Ligar</a>` : ""}
           </div>
+          ${botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Bora, Uruguaiana!", "estabelecimentos")}
           ${botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome)}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
         </article>`;
       }).join("");
   }
+  const vazio = document.getElementById("estab-vazio");
+  if (vazio) vazio.hidden = totalEstab > 0;
 }
 
-function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId) {
+function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, secao, vazioId) {
   const reais = Array.isArray(lugaresReais) && lugaresReais.length ? lugaresReais : null;
   if (fonteId) avisoFonte(fonteId, reais
     ? "Lugares reais publicados no servidor, com contagem real."
     : "Pontos reais da cidade; as contagens abaixo ainda são de exemplo até o servidor ter lugares publicados.");
-  const lugares = reais || lugaresExemplo;
-  document.getElementById(elementoId).innerHTML = lugares.filter(l => podeVerIdade(l.idade)).map(l => `
+  const lugares = (reais || lugaresExemplo)
+    .filter(l => podeVerIdade(l.idade) && combinaBusca(l.nome, l.detalhe, l.local));
+  document.getElementById(elementoId).innerHTML = lugares.map(l => `
     <article class="cartao">
       <div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar")}
+      ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Bora, Uruguaiana!", secao)}
       ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
+  const vazio = vazioId ? document.getElementById(vazioId) : null;
+  if (vazio) vazio.hidden = lugares.length > 0;
 }
 
 function desenharTudo() {
   desenharRoles();
   desenharEstabelecimentos();
-  desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte");
-  desenharLugares("lista-arredores", ARREDORES, dadosReais.arredores, null);
+  desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte", "turismo", "turismo-vazio");
+  desenharLugares("lista-arredores", ARREDORES, dadosReais.arredores, null, "arredores", "arredores-vazio");
+  const msg = document.getElementById("busca-msg");
+  const limpar = document.getElementById("limpar-busca");
+  if (limpar) limpar.hidden = !termoBusca;
+  if (msg) {
+    if (!termoBusca) { msg.textContent = ""; }
+    else {
+      const total = ["lista-roles", "estab-dia", "estab-noite", "estab-madrugada",
+        "lista-turismo", "lista-arredores"]
+        .reduce((soma, id) => soma + document.getElementById(id).querySelectorAll(".cartao").length, 0);
+      msg.textContent = total === 0
+        ? "Nada encontrado para essa busca. Tenta outra palavra, sem acento."
+        : total + (total === 1 ? " resultado" : " resultados") +
+          " na cidade inteira — rolês, estabelecimentos, pontos turísticos e arredores logo abaixo.";
+    }
+  }
 }
 
+/* Busca e filtro "só abertos agora": redesenham na hora, sem recarregar. */
+const campoBusca = document.getElementById("campo-busca");
+if (campoBusca) campoBusca.addEventListener("input", () => {
+  termoBusca = normalizarBusca(campoBusca.value).slice(0, 60);
+  desenharTudo();
+});
+const botaoLimparBusca = document.getElementById("limpar-busca");
+if (botaoLimparBusca) botaoLimparBusca.addEventListener("click", () => {
+  if (campoBusca) campoBusca.value = "";
+  termoBusca = "";
+  desenharTudo();
+  if (campoBusca) campoBusca.focus();
+});
+const botaoAbertos = document.getElementById("filtro-abertos");
+if (botaoAbertos) botaoAbertos.addEventListener("click", () => {
+  soAbertosAgora = !soAbertosAgora;
+  botaoAbertos.classList.toggle("ativo", soAbertosAgora);
+  botaoAbertos.setAttribute("aria-pressed", String(soAbertosAgora));
+  desenharEstabelecimentos();
+});
+
 document.addEventListener("click", evento => {
+  const botaoCompartilharEl = evento.target.closest("[data-compartilhar]");
+  if (botaoCompartilharEl) { compartilhar(botaoCompartilharEl); return; }
   const botao = evento.target.closest("[data-marcar]");
   if (botao) {
     const id = botao.dataset.id;

@@ -101,3 +101,9 @@ label.check input{width:1.15rem;height:1.15rem;margin-top:.15rem;flex:none}
 #dialogo-denuncia::backdrop{background:rgba(4,8,20,.75)}
 #dialogo-denuncia textarea{background:#0e1836;color:var(--texto);border:1px solid var(--borda);
   border-radius:.6rem;padding:.65rem .75rem;font:inherit;resize:vertical}
+
+/* Busca na cidade, filtro de abertos e compartilhar. */
+#buscar label{max-width:30rem}
+#campo-busca{width:100%;font-size:1.05rem;padding:.8rem .9rem;border-radius:.8rem}
+#campo-busca::placeholder{color:var(--suave)}
+.botao-compartilhar{flex:0 1 auto !important;color:var(--teal) !important;border-color:var(--teal) !important;font-size:.9rem;padding:.45rem .9rem !important}
