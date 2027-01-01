@@ -309,6 +309,27 @@ function botoes(id, vao, interesse, real, alvo) {
     </div>
     <p class="contagem">${totalVao} pessoas irão · ${totalInteresse} têm interesse <span>(${real ? "contagem real" : "exemplo"})</span></p>`;
 }
+/* Denúncia pelo usuário: só em conteúdo real (rolê publicado, lugar real
+   ou estabelecimento real) — exemplo rotulado não se denuncia. O envio
+   exige login e vai para a função submit_report do servidor (SQL 08);
+   denúncia envolvendo menor é prioridade máxima na moderação. */
+const MOTIVOS_DENUNCIA = {
+  golpe: "Golpe ou cobrança falsa",
+  falso: "Rolê, lugar ou informação falsa",
+  abuso_menor: "Risco ou abuso envolvendo menor de 18 anos",
+  dado_pessoal: "Dado pessoal de alguém exposto",
+  horario_errado: "Horário, endereço ou telefone errado",
+  outro: "Outro problema"
+};
+function slugDenuncia(nome) {
+  return String(nome).toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "").slice(0, 60) || "local";
+}
+function botaoDenuncia(tipo, id, nome) {
+  if (!idRealSeguro(String(id || ""))) return "";
+  return `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="${escapar(tipo)}" data-denuncia-id="${escapar(id)}" data-denuncia-nome="${escapar(nome)}">Denunciar</button></div>`;
+}
 function avisoFonte(id, texto) {
   const el = document.getElementById(id);
   if (el) el.textContent = texto;
@@ -335,6 +356,7 @@ function desenharRoles() {
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento")}
+      ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("");
   document.getElementById("roles-vazio").hidden = visiveis.length > 0;
 }
@@ -367,6 +389,7 @@ function desenharEstabelecimentos() {
             ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer">Ver no Google Maps</a>` : ""}
             ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}">Ligar</a>` : ""}
           </div>
+          ${botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome)}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
         </article>`;
       }).join("");
@@ -386,6 +409,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId) {
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar")}
+      ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
 }
 
@@ -835,9 +859,12 @@ const SECOES_ADMIN = [
   { id: "admin-denuncias", nome: "denúncias",
     caminho: "/rest/v1/reports?select=id,target_type,target_id,reason,details,status,created_at&status=in.(open,reviewing)&order=created_at.desc&limit=50",
     vazio: "Nenhuma denúncia aberta.",
-    desenhar: denuncias => denuncias.map(d =>
-      itemAdmin("Denúncia: " + (d.reason || "sem motivo"),
-        [d.target_type, d.details || "sem detalhes", d.status].filter(Boolean).join(" · "),
+    desenhar: denuncias => denuncias.slice()
+      .sort((a, b) => (b.reason === "abuso_menor") - (a.reason === "abuso_menor"))
+      .map(d =>
+      itemAdmin("Denúncia: " + (MOTIVOS_DENUNCIA[d.reason] || d.reason || "sem motivo") +
+          (d.reason === "abuso_menor" ? " — PRIORIDADE MÁXIMA" : ""),
+        [d.target_type, d.target_id, d.details || "sem detalhes", d.status].filter(Boolean).join(" · "),
         botaoAdmin("denuncia-resolver", d.id, "Resolver") +
         botaoAdmin("denuncia-descartar", d.id, "Descartar"))
     ).join("") },
@@ -1033,7 +1060,8 @@ async function carregarDadosReais() {
       const nome = textoLimpo(String(linha.name || ""), 80);
       if (nome.length < 2) return null;
       const bar = linha.category === "bar_noite";
-      return { nome, periodo: linha.periodo === "madrugada" ? "madrugada" : (bar ? "noite" : "dia"),
+      return { id: idRealSeguro(String(linha.id || "")) || slugDenuncia(nome),
+        nome, periodo: linha.periodo === "madrugada" ? "madrugada" : (bar ? "noite" : "dia"),
         idade: idadeDoServidor(linha, bar ? 18 : 0),
         categoria: rotulos[linha.category] || "Estabelecimento",
         detalhe: textoLimpo(String(linha.description || rotulos[linha.category] || "Estabelecimento"), 160),
@@ -1254,6 +1282,70 @@ async function prepararConta() {
     if (msg) msg.textContent = "Não consegui falar com o servidor agora. A demonstração abaixo continua funcionando neste aparelho.";
   }
 }
+/* --- Denúncia pelo usuário (envio ao servidor, SQL 08) --- */
+let alvoDenuncia = null;
+document.addEventListener("click", evento => {
+  const botao = evento.target.closest("[data-denunciar]");
+  if (!botao) return;
+  const msg = document.getElementById("login-msg");
+  if (!sessaoAtual || !sessaoAtual.user.id) {
+    if (msg) msg.textContent = "Para denunciar, entra com Google na seção Conta. A denúncia vai só para a administração, sem teu nome para a pessoa denunciada.";
+    document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  if (perfilAtual && perfilAtual.status === "blocked") {
+    if (msg) msg.textContent = "Tua conta está bloqueada pelo administrador e não pode denunciar.";
+    document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  alvoDenuncia = { tipo: botao.dataset.denunciar, id: botao.dataset.denunciaId,
+                   nome: botao.dataset.denunciaNome };
+  const dialogo = document.getElementById("dialogo-denuncia");
+  document.getElementById("denuncia-alvo").textContent =
+    "Denunciando: " + alvoDenuncia.nome;
+  document.getElementById("denuncia-msg").textContent = "";
+  document.getElementById("form-denuncia").reset();
+  if (dialogo && typeof dialogo.showModal === "function") dialogo.showModal();
+});
+const formDenuncia = document.getElementById("form-denuncia");
+if (formDenuncia) {
+  document.getElementById("denuncia-cancelar").addEventListener("click", () => {
+    document.getElementById("dialogo-denuncia").close();
+  });
+  formDenuncia.addEventListener("submit", async evento => {
+    evento.preventDefault();
+    const msg = document.getElementById("denuncia-msg");
+    if (!alvoDenuncia || !sessaoAtual) return;
+    const dados = new FormData(evento.target);
+    const motivo = String(dados.get("motivo") || "");
+    const detalhes = textoLimpo(String(dados.get("detalhes") || ""), 500);
+    if (!Object.prototype.hasOwnProperty.call(MOTIVOS_DENUNCIA, motivo)) {
+      msg.textContent = "Escolhe o motivo da denúncia.";
+      return;
+    }
+    const enviar = document.getElementById("denuncia-enviar");
+    enviar.disabled = true;
+    try {
+      await renovarSessaoSePreciso();
+      await chamarBackend("/rest/v1/rpc/submit_report", {
+        metodo: "POST", autenticado: true,
+        corpo: { p_target_type: alvoDenuncia.tipo, p_target_id: alvoDenuncia.id,
+                 p_reason: motivo, p_details: detalhes }
+      });
+      msg.textContent = motivo === "abuso_menor"
+        ? "Denúncia enviada com prioridade máxima. Obrigado por proteger os adolescentes da cidade."
+        : "Denúncia enviada para a administração. Obrigado por ajudar a manter o aplicativo seguro.";
+      setTimeout(() => document.getElementById("dialogo-denuncia").close(), 1800);
+    } catch (e) {
+      msg.textContent = tabelaAusente(e) || e.status === 404
+        ? "A denúncia ainda está sendo preparada no servidor. Tenta de novo em alguns dias; em risco imediato, liga 190 ou Disque 100."
+        : "O servidor não aceitou a denúncia agora. Confere tua conexão e tenta de novo.";
+    } finally {
+      enviar.disabled = false;
+    }
+  });
+}
+
 prepararConta();
 desenharTudo();
 carregarDadosReais();

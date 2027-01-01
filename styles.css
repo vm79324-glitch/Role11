@@ -93,3 +93,11 @@ label.check input{width:1.15rem;height:1.15rem;margin-top:.15rem;flex:none}
 .foto-credito{font-size:.78rem}
 .aberto{color:#3ddc84}.fechado{color:#ff8a80}
 .fonte{font-size:.78rem;opacity:.85}
+
+/* Denúncia pelo usuário. */
+.botao-denuncia{flex:0 1 auto !important;color:var(--suave) !important;font-size:.85rem;padding:.4rem .8rem !important}
+#dialogo-denuncia{background:var(--fundo2);color:var(--texto);border:1px solid var(--borda);
+  border-radius:1rem;padding:1.2rem;max-width:min(92vw,28rem)}
+#dialogo-denuncia::backdrop{background:rgba(4,8,20,.75)}
+#dialogo-denuncia textarea{background:#0e1836;color:var(--texto);border:1px solid var(--borda);
+  border-radius:.6rem;padding:.65rem .75rem;font:inherit;resize:vertical}

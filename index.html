@@ -244,6 +244,32 @@
   </section>
 </main>
 
+<dialog id="dialogo-denuncia" aria-labelledby="titulo-denuncia">
+  <h2 id="titulo-denuncia">Denunciar</h2>
+  <p id="denuncia-alvo" class="meta"></p>
+  <p class="aviso">A denúncia vai só para a administração do aplicativo, sem teu nome para a pessoa denunciada. Não coloca senha, documento, telefone nem endereço de casa de ninguém aqui. Em risco imediato, liga <strong>190</strong> (polícia) ou <strong>Disque 100</strong>. Denúncia envolvendo menor de 18 anos é prioridade máxima.</p>
+  <form id="form-denuncia" autocomplete="off">
+    <label>Motivo
+      <select name="motivo" required>
+        <option value="golpe">Golpe ou cobrança falsa</option>
+        <option value="falso">Rolê, lugar ou informação falsa</option>
+        <option value="abuso_menor">Risco ou abuso envolvendo menor de 18 anos</option>
+        <option value="dado_pessoal">Dado pessoal de alguém exposto</option>
+        <option value="horario_errado">Horário, endereço ou telefone errado</option>
+        <option value="outro">Outro problema</option>
+      </select>
+    </label>
+    <label>Detalhes (opcional, até 500 caracteres)
+      <textarea name="detalhes" maxlength="500" rows="4" placeholder="Conta o que aconteceu, sem dados pessoais de ninguém."></textarea>
+    </label>
+    <div class="acoes">
+      <button type="button" id="denuncia-cancelar" class="botao-secundario">Cancelar</button>
+      <button type="submit" id="denuncia-enviar" class="botao-principal">Enviar denúncia</button>
+    </div>
+    <p id="denuncia-msg" role="status"></p>
+  </form>
+</dialog>
+
 <footer>
   <p>Bora, Uruguaiana! — feito para a cidade, de dia, à noite e de madrugada.</p>
   <nav class="rodape-links" aria-label="Privacidade e termos">
