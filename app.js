@@ -1057,9 +1057,22 @@ async function carregarPerfil() {
   perfilAtual = Array.isArray(criado) && criado.length ? criado[0] : null;
   return perfilAtual;
 }
+function atualizarBotaoContaTopo() {
+  const topo = document.getElementById("botao-conta-topo");
+  if (!topo) return;
+  if (sessaoAtual) {
+    const primeiroNome = textoLimpo(String(sessaoAtual.user.nome || "").split(/\s+/)[0], 24);
+    topo.textContent = primeiroNome || "Minha conta";
+    topo.setAttribute("aria-label", "Minha conta" + (primeiroNome ? ": " + primeiroNome : ""));
+  } else {
+    topo.textContent = "Entrar";
+    topo.setAttribute("aria-label", "Entrar ou criar conta");
+  }
+}
 function mostrarSessao(textoPerfil) {
   const caixa = document.getElementById("sessao-google");
   const botao = document.getElementById("login-google");
+  atualizarBotaoContaTopo();
   if (!caixa || !botao) return;
   if (sessaoAtual) {
     caixa.hidden = false;
@@ -1478,6 +1491,16 @@ async function prepararConta() {
   const msg = document.getElementById("login-msg");
   if (!botao) return;
   botao.addEventListener("click", entrarComGoogle);
+  const topo = document.getElementById("botao-conta-topo");
+  if (topo) topo.addEventListener("click", evento => {
+    evento.preventDefault();
+    history.replaceState({}, document.title, "#conta");
+    const secao = document.getElementById("conta");
+    if (!secao) return;
+    const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    secao.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "start" });
+    window.setTimeout(() => secao.focus({ preventScroll: true }), reduzir ? 0 : 450);
+  });
   const sair = document.getElementById("logout-google");
   if (sair) sair.addEventListener("click", sairDaConta);
   const atualizar = document.getElementById("admin-atualizar");
