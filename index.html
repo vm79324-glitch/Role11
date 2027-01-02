@@ -4,13 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f8fb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bora, Uruguaiana!">
 <meta name="description" content="Bora, Uruguaiana! O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, organizados por dia, noite e madrugada.">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Bora, Uruguaiana!</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -41,6 +45,19 @@
     </ul>
     <p><span class="etiqueta idade-14">14+</span> <strong>Idade mínima: 14 anos.</strong> Quem tem 14 a 17 anos usa com ciência da mãe, do pai ou do responsável, e não vê rolês nem lugares classificados 16+ ou 18+ (bebida, noite adulta e madrugada).</p>
     <p class="aviso">Versão inicial em construção: quando houver rolê, estabelecimento ou lugar <strong>real publicado no servidor</strong>, ele aparece com contagem real; enquanto não houver, a tela mostra <strong>exemplos rotulados</strong> de como vai funcionar.</p>
+  </section>
+
+
+  <section id="instalar" class="instalar" aria-labelledby="titulo-instalar" hidden>
+    <div class="instalar-topo">
+      <h2 id="titulo-instalar">Instalar no aparelho</h2>
+      <button type="button" id="instalar-fechar" class="instalar-fechar" aria-label="Fechar ajuda de instalação">×</button>
+    </div>
+    <p id="instalar-texto"></p>
+    <div class="acoes">
+      <button type="button" id="instalar-botao" class="botao-principal" hidden>Instalar o aplicativo</button>
+    </div>
+    <p class="aviso">Funciona no iPhone, no Android e no computador, direto pelo navegador — sem loja e sem custo. Depois de instalar, o ícone fica na tela inicial.</p>
   </section>
 
   <section id="buscar" aria-labelledby="titulo-buscar">

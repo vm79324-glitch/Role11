@@ -107,3 +107,9 @@ label.check input{width:1.15rem;height:1.15rem;margin-top:.15rem;flex:none}
 #campo-busca{width:100%;font-size:1.05rem;padding:.8rem .9rem;border-radius:.8rem}
 #campo-busca::placeholder{color:var(--suave)}
 .botao-compartilhar{flex:0 1 auto !important;color:#0f766e !important;border-color:#0f766e !important;font-size:.9rem;padding:.45rem .9rem !important}
+
+.instalar{background:var(--cartao);border:1px solid var(--borda);border-radius:1rem;padding:1rem;box-shadow:var(--sombra)}
+.instalar-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.instalar h2{border-bottom:0;padding-bottom:0;margin-bottom:.4rem;font-size:1.25rem}
+.instalar-fechar{background:#ffffff;border:1px solid var(--borda);border-radius:999px;width:2.2rem;height:2.2rem;font-size:1.2rem;line-height:1;cursor:pointer;color:var(--suave);flex:none}
+.instalar p{margin:.3rem 0}

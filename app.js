@@ -1534,6 +1534,49 @@ prepararConta();
 desenharTudo();
 carregarDadosReais();
 
+
+/* Ajuda de instalação (iPhone, Android e computador) */
+(function ajudaInstalar() {
+  const secao = document.getElementById("instalar");
+  if (!secao) return;
+  const texto = document.getElementById("instalar-texto");
+  const botao = document.getElementById("instalar-botao");
+  const fechar = document.getElementById("instalar-fechar");
+  const jaInstalado = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  let dispensado = false;
+  try { dispensado = localStorage.getItem("bora-instalar-dispensado") === "1"; } catch (e) { /* sem armazenamento */ }
+  if (jaInstalado || dispensado) return;
+  const ua = navigator.userAgent || "";
+  const iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  if (iOS) {
+    texto.innerHTML = "No <strong>iPhone ou iPad</strong>: abre este endereço no <strong>Safari</strong>, toca em <strong>Compartilhar</strong> (o quadrado com a seta para cima) e depois em <strong>Adicionar à Tela de Início</strong>. Confirma em <strong>Adicionar</strong> e pronto.";
+  } else if (android) {
+    texto.innerHTML = "No <strong>Android</strong>: toca no botão abaixo ou abre o menu do navegador (três pontinhos) e escolhe <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.";
+  } else {
+    texto.innerHTML = "No <strong>computador</strong>: usa o ícone de instalar na barra de endereço do navegador ou o menu do navegador e escolhe <strong>Instalar Bora, Uruguaiana!</strong>. Também dá para usar direto aqui no navegador, sem instalar.";
+  }
+  secao.hidden = false;
+  let convite = null;
+  window.addEventListener("beforeinstallprompt", (evento) => {
+    evento.preventDefault();
+    convite = evento;
+    botao.hidden = false;
+  });
+  botao.addEventListener("click", async () => {
+    if (!convite) return;
+    convite.prompt();
+    try { await convite.userChoice; } catch (e) { /* pessoa decidiu */ }
+    convite = null;
+    botao.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { secao.hidden = true; });
+  fechar.addEventListener("click", () => {
+    secao.hidden = true;
+    try { localStorage.setItem("bora-instalar-dispensado", "1"); } catch (e) { /* sem armazenamento */ }
+  });
+})();
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(() => { /* offline é bônus nesta etapa */ });
