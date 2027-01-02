@@ -593,3 +593,10 @@ p,li,h1,h2,h3,h4{overflow-wrap:break-word}
 /* Desempenho em celular fraco: seção fora da tela não é desenhada
    até chegar perto; o navegador lembra a altura real depois. */
 main section{content-visibility:auto;contain-intrinsic-size:auto 520px}
+
+/* Minha conta organizada: resumo privado com atalhos curtos. */
+.painel-conta{margin:1rem 0 1.2rem}
+.painel-conta .cartao{display:flex;flex-direction:column}
+.painel-conta .conta-numero{font-size:1.7rem;font-weight:850;line-height:1.1;margin:.15rem 0}
+.painel-conta .acoes{margin-top:auto;padding-top:.7rem}
+.painel-conta .acoes .botao-link,.painel-conta .acoes button{flex:1;text-align:center}

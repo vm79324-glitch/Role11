@@ -336,6 +336,100 @@ function desenharFavoritos() {
   const vazio = document.getElementById("favoritos-vazio");
   if (vazio) vazio.hidden = visiveis.length > 0;
 }
+/* Minha conta organizada: resumo privado, só números e atalhos.
+   E-mail mascarado por padrão, sem foto de perfil pública e sem
+   contato privado — menor continua protegido. */
+let minhasFotosResumo = { total: 0, pendentes: 0, aprovadas: 0 };
+function emailMascarado(email) {
+  const texto = String(email || "");
+  const arroba = texto.indexOf("@");
+  if (arroba < 1) return texto ? "E-mail oculto" : "";
+  const antes = texto.slice(0, arroba);
+  return antes.slice(0, 1) + "•••" + texto.slice(arroba);
+}
+function cartaoConta(titulo, numero, detalhe, acao) {
+  return `<article class="cartao"><h3>${escapar(titulo)}</h3>` +
+    (numero !== null && numero !== undefined
+      ? `<p class="conta-numero">${escapar(String(numero))}</p>` : "") +
+    `<p class="meta">${escapar(detalhe)}</p>` +
+    (acao ? `<div class="acoes">${acao}</div>` : "") + `</article>`;
+}
+function desenharMinhaConta() {
+  const painel = document.getElementById("painel-minha-conta");
+  if (!painel) return;
+  const logado = !!(typeof sessaoAtual !== "undefined" && sessaoAtual);
+  const nome = logado
+    ? textoLimpo(String(sessaoAtual.user.nome || "").split(/\s+/)[0], 24)
+    : "";
+  const tipo = typeof perfilAtual !== "undefined" && perfilAtual
+    ? (perfilAtual.account_type === "empresa" ? "Conta de empresa" : "Conta de pessoa física")
+    : (logado ? "Conta Google conectada" : "Sem login neste aparelho");
+  const faixa = estado.faixa === "18+" ? "18 anos ou mais"
+    : estado.faixa === "14-17" ? "14 a 17 anos, com ciência do responsável"
+    : estado.faixa === "menor14" ? "Menos de 14 anos: conta não permitida"
+    : "Faixa etária ainda não declarada";
+  const favoritosVisiveis = estado.favoritos.filter(f => podeVerIdade(f.idade)).length;
+  const marcados = encontrosMarcados();
+  const interesses = Object.values(typeof marcasReais !== "undefined" ? marcasReais : {})
+    .filter(m => m === "interesse").length;
+  const avaliacoes = Object.values(dadosReais.minhasAvaliacoes || {});
+  const avaliacoesPendentes = avaliacoes.filter(a => a.status === "pending").length;
+  const notificacoes = estado.lembretes
+    ? ("Notification" in window && Notification.permission === "granted"
+      ? "Ligadas neste aparelho" : "Ligadas ao abrir o aplicativo")
+    : "Desligadas";
+  const idioma = window.idiomaAtualApp && window.idiomaAtualApp() === "es"
+    ? "Español" : "Português";
+  const tema = document.documentElement.getAttribute("data-tema") === "escuro"
+    ? "Escuro" : "Claro";
+  painel.innerHTML =
+    cartaoConta("Dados básicos", null,
+      (nome ? nome + " · " : "") + tipo + ". Faixa etária: " + faixa + "." +
+      (logado ? " E-mail oculto por padrão." : " Entre com Google para sincronizar."),
+      logado ? "" : `<a class="botao-link" href="#conta">Entrar com Google</a>`) +
+    cartaoConta("Meus favoritos", favoritosVisiveis,
+      favoritosVisiveis ? "Guardados neste aparelho" + (logado ? " e na sua conta." : ".")
+        : "Toque em “Favoritar” em um card.",
+      `<a class="botao-link" href="#favoritos">Ver favoritos</a>`) +
+    cartaoConta("Encontros marcados", marcados.length,
+      marcados.length
+        ? "Próximo: " + marcados[0].titulo + " (" + textoQuandoLembrete(marcados[0]) + ")." +
+          (interesses ? " " + interesses + " com interesse." : "")
+        : (logado ? "Marque “Vou ir” em um encontro." : "Entre para marcar “Vou ir”."),
+      `<a class="botao-link" href="#agenda">Ver agenda</a>`) +
+    cartaoConta("Avaliações e fotos", avaliacoes.length + minhasFotosResumo.total,
+      avaliacoes.length + " avaliação(ões)" +
+        (avaliacoesPendentes ? ", " + avaliacoesPendentes + " aguardando aprovação" : "") +
+        " · " + minhasFotosResumo.total + " foto(s) enviada(s)" +
+        (minhasFotosResumo.pendentes ? ", " + minhasFotosResumo.pendentes + " aguardando aprovação" : "") +
+        ". Autor sem nome público.",
+      minhasFotosResumo.total
+        ? `<a class="botao-link" href="#minhas-fotos">Ver minhas fotos</a>` : "") +
+    cartaoConta("Notificações", null,
+      notificacoes + ". Sem spam: no máximo um aviso por encontro por dia.",
+      `<a class="botao-link" href="#lembretes">Ajustar lembretes</a>`) +
+    cartaoConta("Idioma e tema", null,
+      "Idioma: " + idioma + " · Tema: " + tema + ". Guardados só neste aparelho.",
+      `<button type="button" class="botao-secundario" data-conta-acao="tema">Alternar tema</button>` +
+      `<button type="button" class="botao-secundario" data-conta-acao="idioma">PT / ES</button>`) +
+    cartaoConta("Privacidade", null,
+      "Baixe uma cópia dos seus dados ou apague a conta. Senha e código nunca entram no arquivo.",
+      `<a class="botao-link" href="#privacidade">Baixar ou apagar dados</a>`);
+}
+document.addEventListener("click", evento => {
+  const botao = evento.target.closest("[data-conta-acao]");
+  if (!botao) return;
+  if (botao.dataset.contaAcao === "tema") {
+    const topo = document.getElementById("botao-tema");
+    if (topo) topo.click();
+  } else if (botao.dataset.contaAcao === "idioma") {
+    const atual = window.idiomaAtualApp ? window.idiomaAtualApp() : "pt";
+    const alvo = document.querySelector(
+      '[data-idioma="' + (atual === "es" ? "pt" : "es") + '"]');
+    if (alvo) alvo.click();
+  }
+  setTimeout(desenharMinhaConta, 60);
+});
 async function sincronizarFavoritoServidor(fav, adicionar) {
   if (!sessaoAtual || !sessaoAtual.user.id) return;
   try {
@@ -1601,6 +1695,7 @@ function desenharTudo() {
   desenharLembretes();
   desenharAgenda();
   desenharFavoritos();
+  desenharMinhaConta();
   const contagens = {
     encontros: desenharRoles(),
     empresas: desenharEstabelecimentos(),
@@ -2126,6 +2221,7 @@ function lerSessao() {
 }
 function encerrarSessaoLocal() {
   sessaoAtual = null; perfilAtual = null; souAdmin = false;
+  minhasFotosResumo = { total: 0, pendentes: 0, aprovadas: 0 };
   try {
     localStorage.removeItem(CHAVE_SESSAO);
     sessionStorage.removeItem(CHAVE_PKCE);
@@ -2296,13 +2392,33 @@ function mostrarSessao(textoPerfil) {
     botao.hidden = true;
     document.getElementById("sessao-nome").textContent =
       sessaoAtual.user.nome || "Conta Google conectada";
-    document.getElementById("sessao-email").textContent = sessaoAtual.user.email;
+    /* E-mail mascarado por padrão: só aparece após toque da pessoa. */
+    const campoEmail = document.getElementById("sessao-email");
+    campoEmail.textContent = emailMascarado(sessaoAtual.user.email);
+    campoEmail.dataset.visivel = "";
+    const alternar = document.getElementById("sessao-email-alternar");
+    if (alternar) {
+      alternar.textContent = "Mostrar e-mail";
+      alternar.setAttribute("aria-pressed", "false");
+    }
     document.getElementById("sessao-perfil").textContent = textoPerfil || "";
   } else {
     caixa.hidden = true;
     botao.hidden = false;
   }
+  desenharMinhaConta();
 }
+const botaoAlternarEmail = document.getElementById("sessao-email-alternar");
+if (botaoAlternarEmail) botaoAlternarEmail.addEventListener("click", () => {
+  const campoEmail = document.getElementById("sessao-email");
+  if (!campoEmail || !sessaoAtual) return;
+  const mostrar = !campoEmail.dataset.visivel;
+  campoEmail.dataset.visivel = mostrar ? "1" : "";
+  campoEmail.textContent = mostrar
+    ? sessaoAtual.user.email : emailMascarado(sessaoAtual.user.email);
+  botaoAlternarEmail.textContent = mostrar ? "Ocultar e-mail" : "Mostrar e-mail";
+  botaoAlternarEmail.setAttribute("aria-pressed", mostrar ? "true" : "false");
+});
 async function sairDaConta() {
   const msg = document.getElementById("login-msg");
   try {
@@ -3629,11 +3745,22 @@ async function carregarMinhasFotos() {
   const secao = document.getElementById("minhas-fotos");
   const lista = document.getElementById("lista-minhas-fotos");
   if (!secao || !lista) return;
-  if (!sessaoAtual || !sessaoAtual.user.id) { secao.hidden = true; return; }
+  if (!sessaoAtual || !sessaoAtual.user.id) {
+    secao.hidden = true;
+    minhasFotosResumo = { total: 0, pendentes: 0, aprovadas: 0 };
+    desenharMinhaConta();
+    return;
+  }
   try {
     const linhas = await chamarBackend("/rest/v1/rpc/my_photos", {
       metodo: "POST", autenticado: true, corpo: {} });
     const fotos = Array.isArray(linhas) ? linhas : [];
+    minhasFotosResumo = {
+      total: fotos.length,
+      pendentes: fotos.filter(f => f.status === "pending").length,
+      aprovadas: fotos.filter(f => f.status === "approved").length
+    };
+    desenharMinhaConta();
     secao.hidden = fotos.length === 0;
     const rotulos = { pending: "Aguardando aprovação", approved: "Aprovada e no card",
                       rejected: "Não aprovada", removed: "Removida" };

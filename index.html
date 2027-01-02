@@ -566,7 +566,10 @@
   </section>
 
   <section id="conta" aria-labelledby="titulo-conta" tabindex="-1">
-    <h2 id="titulo-conta">Conta</h2>
+    <h2 id="titulo-conta">Minha conta</h2>
+    <p>Seus dados, favoritos, encontros e preferências em um só lugar. Nada aqui é público: sem foto de perfil e sem contato privado.</p>
+    <div id="painel-minha-conta" class="grade painel-conta"></div>
+    <h3>Entrar ou criar conta</h3>
     <p>Você é pessoa física ou empresa?</p>
     <div class="filtros" role="group" aria-label="Tipo de conta">
       <button type="button" class="filtro-conta ativo" aria-pressed="true" data-conta="pf">Pessoa física</button>
@@ -590,7 +593,10 @@
         <p><strong id="sessao-nome"></strong></p>
         <p class="meta" id="sessao-email"></p>
         <p class="meta" id="sessao-perfil"></p>
-        <button type="button" id="logout-google" class="botao-secundario">Sair da conta</button>
+        <div class="acoes">
+          <button type="button" id="sessao-email-alternar" class="botao-secundario" aria-pressed="false">Mostrar e-mail</button>
+          <button type="button" id="logout-google" class="botao-secundario">Sair da conta</button>
+        </div>
       </div>
       <button type="button" id="login-google" class="botao-google" disabled>Continuar com Google — conferindo o servidor…</button>
       <p class="aviso">Ao continuar, você concorda com os <a href="termos.html">Termos e regras</a> e com a <a href="privacidade.html">Política de privacidade</a>.</p>
