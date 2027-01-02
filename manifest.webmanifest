@@ -39,5 +39,22 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Agenda da semana",
+      "short_name": "Agenda",
+      "url": "./#agenda"
+    },
+    {
+      "name": "Mapa da cidade",
+      "short_name": "Mapa",
+      "url": "./#mapa"
+    },
+    {
+      "name": "Clima em Uruguaiana",
+      "short_name": "Clima",
+      "url": "./#clima"
+    }
   ]
 }

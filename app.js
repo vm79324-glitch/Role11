@@ -59,88 +59,6 @@ const ROLES_EXEMPLO = [
    conhecida na fonte (não inventamos o fechamento). */
 const FONTE_TURISMO = "Turismo de Uruguaiana (Prefeitura)";
 const CONFERIDO_EM = "01/01/2027";
-function faixa(dias, abre, fecha) { return dias.map(d => [d, abre, fecha]); }
-const TODOS_DIAS = [0, 1, 2, 3, 4, 5, 6];
-const ESTABELECIMENTOS_REAIS = [
-  { nome: "Café Havanna", periodo: "dia", idade: 0, categoria: "Cafeteria",
-    detalhe: "Cafeteria no anexo ao Bah Free Shop, 2º andar.",
-    endereco: "Rua João Manoel, nº 2679 — Centro", telefone: "(55) 99976-4600",
-    horario: "9h às 19h30, segunda a domingo",
-    horarios: faixa(TODOS_DIAS, 540, 1170),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
-  { nome: "Cicci Delicatéssen, Café e Bistrô", periodo: "dia", idade: 0, categoria: "Café e bistrô",
-    detalhe: "Delicatéssen, café e bistrô no Centro.",
-    endereco: "Rua Tiradentes, nº 2582 — Centro", telefone: "(55) 3402-7779",
-    horario: "8h às 19h30, segunda a sábado",
-    horarios: faixa([1, 2, 3, 4, 5, 6], 480, 1170),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
-  { nome: "Colonial Padaria", periodo: "dia", idade: 0, categoria: "Padaria",
-    detalhe: "Padaria e café no Centro.",
-    endereco: "Rua Santana, nº 2935 — Centro", telefone: "(55) 99942-6556",
-    horario: "7h30 às 19h30, segunda a sábado",
-    horarios: faixa([1, 2, 3, 4, 5, 6], 450, 1170),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
-  { nome: "Quiero Café", periodo: "dia", idade: 0, categoria: "Cafeteria",
-    detalhe: "Cafeteria no Centro, aberta até a noite.",
-    endereco: "Rua Santana, nº 2507 — Centro", telefone: "(55) 99920-2811",
-    horario: "8h às 22h, segunda a sábado · domingo 12h às 20h",
-    horarios: faixa([1, 2, 3, 4, 5, 6], 480, 1320).concat(faixa([0], 720, 1200)),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-cafeterias/" },
-  { nome: "Bodegón da Esquina — Av. Presidente Vargas", periodo: "dia", idade: 14, categoria: "Restaurante",
-    detalhe: "Restaurante aberto do almoço ao jantar, todos os dias.",
-    endereco: "Av. Presidente Vargas, nº 3045 — Centro", telefone: "(55) 99107-7676",
-    horario: "11h às 23h, segunda a domingo",
-    horarios: faixa(TODOS_DIAS, 660, 1380),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
-  { nome: "Bodegón da Esquina — Domingos de Almeida", periodo: "dia", idade: 14, categoria: "Restaurante",
-    detalhe: "Segunda casa do Bodegón, no Centro.",
-    endereco: "Rua Domingos de Almeida, nº 1394 — Centro", telefone: "(55) 99107-7676",
-    horario: "11h às 23h, segunda a domingo",
-    horarios: faixa(TODOS_DIAS, 660, 1380),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
-  { nome: "Café da Praça Gastro Pub", periodo: "noite", idade: 14, categoria: "Gastro pub",
-    detalhe: "Na Praça Barão do Rio Branco, do almoço à noite.",
-    endereco: "Rua XV de Novembro, nº 1781–1945, Praça do Barão — Centro", telefone: "(55) 3402-2366",
-    horario: "10h às 0h, segunda a sábado · domingo 11h às 15h e 17h às 23h45",
-    horarios: faixa([1, 2, 3, 4, 5, 6], 600, 1440).concat(faixa([0], 660, 900), faixa([0], 1020, 1425)),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
-  { nome: "Casa Modelo", periodo: "noite", idade: 14, categoria: "Restaurante",
-    detalhe: "Almoço e jantar no Centro.",
-    endereco: "Rua Treze de Maio, nº 1507 — Centro", telefone: "(55) 99988-6676",
-    horario: "Terça a sábado 11h30 às 14h e 19h às 23h30 · domingo e segunda 11h30 às 14h",
-    horarios: faixa([2, 3, 4, 5, 6], 690, 840).concat(faixa([2, 3, 4, 5, 6], 1140, 1410), faixa([0, 1], 690, 840)),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
-  { nome: "Casarão Restaurante e Pizzaria", periodo: "noite", idade: 14, categoria: "Restaurante e pizzaria",
-    detalhe: "Almoço e noite no Centro (terça à noite fechado; domingo só à noite).",
-    endereco: "Rua XV de Novembro, nº 1709 — Centro", telefone: "(55) 3402-3415",
-    horario: "Segunda a sábado 11h30 às 14h · noite 19h às 0h, exceto terça · domingo só à noite",
-    horarios: faixa([1, 2, 3, 4, 5, 6], 690, 840).concat(faixa([0, 1, 3, 4, 5, 6], 1140, 1440)),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
-  { nome: "De La Deni", periodo: "noite", idade: 14, categoria: "Restaurante",
-    detalhe: "Jantar de terça a sábado.",
-    endereco: "Rua Monte Caseros, nº 2347 — Centro", telefone: "(55) 99663-1292",
-    horario: "19h30 às 23h, terça a sábado",
-    horarios: faixa([2, 3, 4, 5, 6], 1170, 1380),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-restaurantes-/-churrascarias/" },
-  { nome: "Bar do Reci", periodo: "noite", idade: 18, categoria: "Bar",
-    detalhe: "Bar na Bela Vista; a fonte oficial informa a abertura, sem horário de fechamento.",
-    endereco: "Av. Presidente Vargas, nº 1960 — Bela Vista", telefone: "(55) 99607-3533",
-    horario: "A partir das 19h, quarta a segunda",
-    horarios: faixa([0, 1, 3, 4, 5, 6], 1140, null),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-bares--pubs/" },
-  { nome: "Ferrovia Bar", periodo: "noite", idade: 18, categoria: "Bar",
-    detalhe: "Bar no Centro; a fonte oficial informa a abertura, sem horário de fechamento.",
-    endereco: "Rua General Câmara, nº 1189 — Centro", telefone: "(55) 99197-5667",
-    horario: "A partir das 19h, terça a domingo",
-    horarios: faixa([0, 2, 3, 4, 5, 6], 1140, null),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-bares--pubs/" },
-  { nome: "A Biroska Bar e Pub LGBT", periodo: "madrugada", idade: 18, categoria: "Bar e pub",
-    detalhe: "Pub no Centro; sábado vai até a madrugada.",
-    endereco: "Rua General Canabarro, nº 3081 — Centro", telefone: "(55) 98443-9042",
-    horario: "Terça a sexta a partir das 21h · sábado 23h às 5h",
-    horarios: faixa([2, 3, 4, 5], 1260, null).concat(faixa([6], 1380, 1740)),
-    fonte: "https://turismo.uruguaiana.rs.gov.br/-bares--pubs/" }
-];
 /* Aberto agora pela hora de Uruguaiana, usando só horário conferido.
    Sem fechamento na fonte, diz "abriu às Xh" sem inventar o resto. */
 function estadoAberto(e) {
@@ -184,19 +102,6 @@ const ARREDORES = [
 
 /* Coordenadas conferidas (SQL 21) para a lista local/offline. */
 const COORDENADAS_LOCAIS = {
-  "Café Havanna": [-29.75111, -57.08704],
-  "Cicci Delicatéssen, Café e Bistrô": [-29.75417, -57.08785],
-  "Colonial Padaria": [-29.75687, -57.08410],
-  "Quiero Café": [-29.75691, -57.08880],
-  "Bodegón da Esquina — Av. Presidente Vargas": [-29.75820, -57.08299],
-  "Bodegón da Esquina — Domingos de Almeida": [-29.75173, -57.08496],
-  "Café da Praça Gastro Pub": [-29.75746, -57.08788],
-  "Casa Modelo": [-29.75295, -57.08955],
-  "Casarão Restaurante e Pizzaria": [-29.75479, -57.08803],
-  "De La Deni": [-29.75259, -57.09021],
-  "Bar do Reci": [-29.75859, -57.09390],
-  "Ferrovia Bar": [-29.74993, -57.08320],
-  "A Biroska Bar e Pub LGBT": [-29.76237, -57.08249],
   "Praça Barão do Rio Branco": [-29.756248, -57.087259],
   "Ponte Internacional": [-29.74305, -57.09318],
   "Orla do Rio Uruguai": [-29.74981, -57.09056],
@@ -995,17 +900,10 @@ function desenharEstabelecimentos() {
   const doServidor = Array.isArray(dadosReais.estabelecimentos) && dadosReais.estabelecimentos.length
     ? dadosReais.estabelecimentos : null;
   /* Contrato primeiro (decisão do Vinicius): estabelecimento só aparece
-     ao público depois de ativado pelo administrador. Público e conta
-     comum veem só os ativados que o servidor entregou; a lista local
-     conferida e os ocultos aparecem só para o administrador. */
-  const lista = souAdmin
-    ? (doServidor
-        ? doServidor.concat(ESTABELECIMENTOS_REAIS.filter(local =>
-            !doServidor.some(servidor =>
-              normalizarBusca(servidor.nome) === normalizarBusca(local.nome)))
-            .map(local => ({ ...local, visivel: false, coord: coordLocal(local.nome) })))
-        : ESTABELECIMENTOS_REAIS.map(local => ({ ...local, visivel: false, coord: coordLocal(local.nome) })))
-    : (doServidor || []).filter(e => e.visivel);
+     ao público depois de ativado pelo administrador. O servidor só entrega
+     ocultos ao administrador; público e conta comum veem só os ativados.
+     Nenhuma empresa real fica gravada no código público. */
+  const lista = souAdmin ? (doServidor || []) : (doServidor || []).filter(e => e.visivel);
   avisoFonte("estab-fonte", souAdmin
     ? "Visão do administrador: empresa oculta aparece só para você, até fechar contrato e ativar na página Administrador."
     : lista.length
