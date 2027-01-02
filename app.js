@@ -145,7 +145,7 @@ function anuncioSeguro(bruto) {
            vao: contagemSegura(bruto.vao), interesse: contagemSegura(bruto.interesse) };
 }
 function estadoSeguro(bruto) {
-  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, favoritos: [], lembretes: false, lembretesAvisados: {}, notificacoesEscolha: null };
+  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, idadeConfirmadaEm: null, favoritos: [], lembretes: false, lembretesAvisados: {}, notificacoesEscolha: null };
   if (!bruto || typeof bruto !== "object") return limpo;
   if (bruto.marcas && typeof bruto.marcas === "object") {
     for (const [id, marca] of Object.entries(bruto.marcas)) {
@@ -185,6 +185,10 @@ function estadoSeguro(bruto) {
   }
   if (bruto.faixa === "14-17" || bruto.faixa === "18+") limpo.faixa = bruto.faixa;
   limpo.responsavel = bruto.responsavel === true;
+  /* Registro mínimo da confirmação de maioridade: só a data, sem documento. */
+  if (limpo.faixa === "18+" && typeof bruto.idadeConfirmadaEm === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(bruto.idadeConfirmadaEm))
+    limpo.idadeConfirmadaEm = bruto.idadeConfirmadaEm;
   if (bruto.conta && typeof bruto.conta === "object") {
     const tipo = bruto.conta.tipo === "empresa" ? "empresa" : "pf";
     const nome = textoLimpo(bruto.conta.nome, 60);
@@ -208,8 +212,11 @@ function salvarEstado(estado) {
 let estado = lerEstado();
 /* Quem declarou 18+ vê tudo; 14-17 e quem não declarou só veem Livre/14+.
    Como a faixa não distingue 14 de 17, 16+ também fica oculto por proteção. */
+function maioridadeConfirmada() {
+  return estado.faixa === "18+" && !!estado.idadeConfirmadaEm;
+}
 function podeVerIdade(idade) {
-  return estado.faixa === "18+" || idadeSegura(idade) <= 14;
+  return maioridadeConfirmada() || idadeSegura(idade) <= 14;
 }
 
 /* Filtro de palavrões e abuso básico desta etapa (a moderação de verdade,
@@ -1950,6 +1957,10 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
   document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => { r.checked = false; });
   const caixaRespApagar = document.getElementById("responsavel-ciencia");
   if (caixaRespApagar) caixaRespApagar.checked = false;
+  const caixa18Apagar = document.getElementById("maior18-confirmo");
+  if (caixa18Apagar) caixa18Apagar.checked = false;
+  const caixa18 = document.getElementById("maior18-caixa");
+  if (caixa18) caixa18.hidden = true;
   desenharTudo();
   if (typeof atualizarBotaoLogin === "function") atualizarBotaoLogin();
   document.getElementById("privacidade-msg").textContent =
@@ -1972,6 +1983,7 @@ async function baixarMeusDados() {
     neste_aparelho: {
       faixa_etaria_declarada: copiaLocal.faixa,
       ciencia_do_responsavel: copiaLocal.responsavel,
+      maioridade_confirmada_em: copiaLocal.idadeConfirmadaEm,
       formulario_local: copiaLocal.conta,
       marcas_em_exemplos: copiaLocal.marcas,
       anuncios_de_exemplo: copiaLocal.anuncios,
@@ -2111,6 +2123,11 @@ function problemaFaixaEtaria(tipoConta) {
   if (faixa === "menor14") return "O Conecta Uruguaiana é para quem tem 14 anos ou mais, então não dá para criar conta agora.";
   if (tipoConta === "empresa" && faixa !== "18+")
     return "Conta de empresa só para quem tem 18 anos ou mais e pode falar pelo estabelecimento.";
+  if (faixa === "18+") {
+    const caixa18 = document.getElementById("maior18-confirmo");
+    if (!estado.idadeConfirmadaEm && !(caixa18 && caixa18.checked))
+      return "Confirme a declaração de maioridade para continuar.";
+  }
   if (faixa === "14-17") {
     const caixa = document.getElementById("responsavel-ciencia");
     if (!estado.responsavel && !(caixa && caixa.checked))
@@ -2121,18 +2138,30 @@ function problemaFaixaEtaria(tipoConta) {
 function atualizarFaixaEtaria() {
   const faixa = faixaSelecionada();
   const caixaResp = document.getElementById("responsavel-caixa");
+  const caixa18 = document.getElementById("maior18-caixa");
   const msg = document.getElementById("idade-msg");
   if (caixaResp) caixaResp.hidden = faixa !== "14-17";
+  if (caixa18) caixa18.hidden = faixa !== "18+";
   if (faixa === "14-17" || faixa === "18+") {
+    const anterior = estado.faixa;
     estado.faixa = faixa;
     const caixa = document.getElementById("responsavel-ciencia");
     estado.responsavel = faixa === "18+" ? false : !!(caixa && caixa.checked);
+    const confirmo = document.getElementById("maior18-confirmo");
+    if (faixa === "18+" && confirmo && confirmo.checked) {
+      if (!estado.idadeConfirmadaEm || anterior !== "18+")
+        estado.idadeConfirmadaEm = new Date().toISOString().slice(0, 10);
+    } else if (faixa !== "18+" || (confirmo && !confirmo.checked)) {
+      estado.idadeConfirmadaEm = null;
+    }
     salvarEstado(estado);
   }
   if (msg) {
     if (faixa === "menor14") msg.textContent = "O aplicativo é para 14 anos ou mais: não dá para criar conta agora. Volta quando fizer 14 anos.";
     else if (faixa === "14-17") msg.textContent = "Conta de adolescente: conteúdo 16+/18+ (bebida, noite adulta e madrugada) fica escondido para ti, e não há contato privado com adultos no aplicativo.";
-    else if (faixa === "18+") msg.textContent = "Faixa declarada: 18 anos ou mais.";
+    else if (faixa === "18+") msg.textContent = estado.idadeConfirmadaEm
+      ? "Maioridade declarada e confirmada. Conteúdo 18+ liberado para ti."
+      : "Confirme a declaração acima para liberar o conteúdo 18+.";
     else msg.textContent = "";
   }
   desenharTudo();
@@ -2161,6 +2190,13 @@ function prepararFaixaEtaria() {
   }
   const caixaResp = document.getElementById("responsavel-caixa");
   if (caixaResp) caixaResp.hidden = estado.faixa !== "14-17";
+  const caixa18 = document.getElementById("maior18-caixa");
+  if (caixa18) caixa18.hidden = estado.faixa !== "18+";
+  const confirmo = document.getElementById("maior18-confirmo");
+  if (confirmo) {
+    confirmo.checked = !!estado.idadeConfirmadaEm;
+    confirmo.addEventListener("change", atualizarFaixaEtaria);
+  }
   document.querySelectorAll(".filtro-conta").forEach(botao =>
     botao.addEventListener("click", () => setTimeout(atualizarBotaoLogin, 0)));
 }
@@ -2351,10 +2387,25 @@ async function carregarPerfil() {
   if (!sessaoAtual || !sessaoAtual.user.id) return null;
   const linhas = await chamarBackend(
     "/rest/v1/profiles?id=eq." + encodeURIComponent(sessaoAtual.user.id) +
-    "&select=id,account_type,display_name,status&limit=1",
+    "&select=id,account_type,display_name,status,age_band,age_method&limit=1",
     { autenticado: true });
   if (Array.isArray(linhas) && linhas.length) {
     perfilAtual = linhas[0];
+    /* A faixa do servidor manda: se lá consta adolescente, o aparelho não
+       libera 18+ só trocando o botão local. A menor idade vence. */
+    if (perfilAtual.age_band === "14-17" && estado.faixa === "18+") {
+      estado.faixa = "14-17";
+      estado.idadeConfirmadaEm = null;
+      salvarEstado(estado);
+      document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => {
+        r.checked = r.value === "14-17";
+      });
+      const caixa18 = document.getElementById("maior18-caixa");
+      if (caixa18) caixa18.hidden = true;
+      const caixaResp = document.getElementById("responsavel-caixa");
+      if (caixaResp) caixaResp.hidden = false;
+      desenharTudo();
+    }
     return perfilAtual;
   }
   /* Se o gatilho do servidor ainda não criou, cria o perfil mínimo com o
@@ -3181,6 +3232,8 @@ async function marcarInteresseReal(alvo, id, marca) {
 }
 async function sincronizarFaixaNoPerfil() {
   if (!sessaoAtual || !sessaoAtual.user.id || !estado.faixa) return;
+  /* Adolescente no servidor não se promove a 18+ pelo aparelho. */
+  if (perfilAtual && perfilAtual.age_band === "14-17" && estado.faixa === "18+") return;
   const corpo = { age_band: estado.faixa };
   if (estado.faixa === "14-17" && estado.responsavel)
     corpo.guardian_ack_at = new Date().toISOString();

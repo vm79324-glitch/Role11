@@ -234,6 +234,10 @@
     "Tenho 18 anos ou mais": "Tengo 18 años o más",
     "Meu responsável sabe e acompanha meu uso.":
       "Mi responsable sabe y acompaña mi uso.",
+    "Declaro, sob minha responsabilidade, que tenho 18 anos ou mais. Sei que declaração falsa pode bloquear minha conta.":
+      "Declaro, bajo mi responsabilidad, que tengo 18 años o más. Sé que una declaración falsa puede bloquear mi cuenta.",
+    "Não pedimos documento nem foto. Guardamos só a faixa etária e a data desta confirmação.":
+      "No pedimos documento ni foto. Guardamos solo la franja de edad y la fecha de esta confirmación.",
     "Entrar com Google": "Ingresar con Google",
     "Escolha o tipo de conta e declare a faixa etária. Empresa: somente 18+.":
       "Elegí el tipo de cuenta y declaré tu franja de edad. Empresa: solo 18+.",
