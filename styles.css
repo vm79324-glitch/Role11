@@ -531,3 +531,26 @@ html[data-tema="escuro"] #admin .acoes button.admin-recusar{background:#1a2948;b
   .planos-grade{grid-template-columns:1fr}
   .plano-preco{font-size:1.7rem}
 }
+
+/* Acessibilidade completa (2027-01-02): lista do mapa, contraste
+   forçado do sistema, zoom de texto e foco bem visível. */
+.mapa-lista{margin:.8rem 0}
+.mapa-lista summary{min-height:2.75rem;display:flex;align-items:center;cursor:pointer;font-weight:800;padding:.4rem .2rem}
+.mapa-lista ul{list-style:none;padding:0;margin:.4rem 0;display:grid;gap:.45rem}
+.mapa-lista-botao{width:100%;text-align:left;min-height:2.75rem;padding:.65rem .85rem;border:1px solid var(--borda);
+  border-radius:.75rem;background:var(--cartao);color:var(--texto);font:inherit;font-weight:650;cursor:pointer}
+.mapa-lista-botao[aria-pressed="true"]{outline:3px solid #b45309;outline-offset:1px}
+html[data-tema="escuro"] .mapa-lista-botao[aria-pressed="true"]{outline-color:#ffb02e}
+.mapa-pino:focus-visible{outline:3px solid #b45309;outline-offset:-3px;border-radius:50%}
+img,svg,video{max-width:100%}
+p,li,h1,h2,h3,h4{overflow-wrap:break-word}
+@media (prefers-contrast:more){
+  :root{--suave:#2f3c55;--borda:#8fa0bd}
+  html[data-tema="escuro"]{--suave:#e6edfb;--borda:#6f87b3}
+  .cartao,.mapa-lista-botao{border-width:2px}
+}
+@media (forced-colors:active){
+  .etiqueta,.tipos li,.menu-inferior a.ativo,.seletor-idioma button.ativo{forced-color-adjust:none}
+  :focus-visible{outline:3px solid Highlight}
+  .mapa-pino span{border:2px solid ButtonText}
+}

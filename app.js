@@ -1148,7 +1148,7 @@ function desenharMapa() {
     const x = px.x - esquerdo;
     const y = px.y - topo;
     if (x < -40 || x > largura + 40 || y < -40 || y > altura + 40) continue;
-    htmlPinos += `<button type="button" class="mapa-pino pino-${pino.categoria}${mapaPinoSelecionado === pino.chave ? " selecionado" : ""}" data-mapa-pino="${escapar(pino.chave)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px" aria-label="${escapar(MAPA_CATEGORIAS[pino.categoria] + ": " + pino.nome)}"><span aria-hidden="true">●</span></button>`;
+    htmlPinos += `<button type="button" class="mapa-pino pino-${pino.categoria}${mapaPinoSelecionado === pino.chave ? " selecionado" : ""}" data-mapa-pino="${escapar(pino.chave)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px" aria-pressed="${mapaPinoSelecionado === pino.chave}" aria-label="${escapar(MAPA_CATEGORIAS[pino.categoria] + ": " + pino.nome)}"><span aria-hidden="true">●</span></button>`;
   }
   if (minhaLocalizacao) {
     const px = mapaMundoPx(minhaLocalizacao.lat, minhaLocalizacao.lng, mapaZoom);
@@ -1165,6 +1165,12 @@ function desenharMapa() {
       : mapaFiltro === "empresas"
         ? "Nenhuma empresa ativada ainda. Empresa aparece após contrato."
         : "Nenhum pino neste filtro ainda.";
+  }
+  const listaMapa = document.getElementById("mapa-lista-itens");
+  if (listaMapa) {
+    listaMapa.innerHTML = pinos.length ? pinos.map(pino =>
+      `<li><button type="button" class="mapa-lista-botao" data-mapa-pino-lista="${escapar(pino.chave)}" aria-pressed="${mapaPinoSelecionado === pino.chave}">${escapar(MAPA_CATEGORIAS[pino.categoria])}: ${escapar(pino.nome)}${pino.local ? " — " + escapar(pino.local) : ""}</button></li>`).join("")
+      : "<li>Nenhum lugar neste filtro ainda.</li>";
   }
   desenharResumoMapa(pinos);
 }
@@ -1258,6 +1264,15 @@ function centrarMapaNaMinhaLocalizacao() {
   document.getElementById("mapa-ver-todos").addEventListener("click", enquadrarPinosMapa);
   const perto = document.getElementById("mapa-perto");
   if (perto) perto.addEventListener("click", () => alternarPertoDeMim(perto));
+  const listaMapaEl = document.getElementById("mapa-lista-itens");
+  if (listaMapaEl) listaMapaEl.addEventListener("click", evento => {
+    const botao = evento.target.closest("[data-mapa-pino-lista]");
+    if (!botao) return;
+    mapaPinoSelecionado = botao.dataset.mapaPinoLista;
+    desenharMapa();
+    const resumo = document.getElementById("mapa-resumo");
+    if (resumo) { resumo.scrollIntoView({ block: "nearest" }); }
+  });
   tela.addEventListener("click", evento => {
     const botao = evento.target.closest("[data-mapa-pino]");
     if (!botao) return;
@@ -3741,3 +3756,14 @@ if ("serviceWorker" in navigator) {
     Object.values(alvos).forEach(id=>{const el=document.getElementById(id); if(el) obs.observe(el);});
   }
 })();
+
+/* Acessibilidade: campo inválido marcado para leitor de tela;
+   ao corrigir, a marca sai. */
+document.addEventListener("invalid", evento => {
+  if (evento.target && evento.target.setAttribute)
+    evento.target.setAttribute("aria-invalid", "true");
+}, true);
+document.addEventListener("input", evento => {
+  if (evento.target && evento.target.removeAttribute)
+    evento.target.removeAttribute("aria-invalid");
+}, true);

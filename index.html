@@ -88,7 +88,7 @@
 <main id="conteudo" tabindex="-1">
   <section id="destaques" aria-labelledby="titulo-destaques">
     <h2 id="titulo-destaques">Destaques de hoje</h2>
-    <div id="lista-destaques" class="grade destaques-grade" aria-live="polite"></div>
+    <div id="lista-destaques" class="grade destaques-grade"></div>
   </section>
 
   <section id="boas-vindas-notificacoes" aria-labelledby="titulo-boas-vindas" hidden>
@@ -192,7 +192,7 @@
   <section id="favoritos" aria-labelledby="titulo-favoritos">
     <h2 id="titulo-favoritos">Meus favoritos</h2>
     <p class="aviso">Guardados neste aparelho. Com login, também na sua conta.</p>
-    <div id="lista-favoritos" class="grade" aria-live="polite"></div>
+    <div id="lista-favoritos" class="grade"></div>
     <p id="favoritos-vazio" class="aviso estado-vazio" role="status">Nenhum favorito ainda. Toque em “Favoritar” em um card.</p>
   </section>
 
@@ -200,14 +200,14 @@
     <h2 id="titulo-lembretes">Lembretes</h2>
     <label><input type="checkbox" id="lembretes-ativar"> Lembrar encontros que marquei</label>
     <p id="lembretes-msg" class="aviso" role="status"></p>
-    <div id="lista-lembretes" class="grade" aria-live="polite"></div>
+    <div id="lista-lembretes" class="grade"></div>
     <p class="aviso">Gratuito e sem spam. No iPhone, adicione à tela inicial.</p>
   </section>
 
   <section id="agenda" aria-labelledby="titulo-agenda">
     <h2 id="titulo-agenda">Agenda da semana</h2>
     <p>Encontros reais dos próximos 7 dias, por dia.</p>
-    <div id="lista-agenda" aria-live="polite"></div>
+    <div id="lista-agenda"></div>
     <p id="agenda-vazia" class="aviso estado-vazio" role="status" hidden>Nenhum encontro real nos próximos 7 dias. Veja os encontros abaixo ou anuncie o seu.</p>
   </section>
 
@@ -230,7 +230,7 @@
       <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="noite">Comida e noite</button>
     </div>
     <p class="aviso">Selos: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong>, <strong>18+</strong>.</p>
-    <div id="lista-roles" aria-live="polite" aria-busy="true"></div>
+    <div id="lista-roles" aria-busy="true"></div>
     <p id="roles-fonte" class="aviso" role="status"></p>
     <p id="roles-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum encontro neste filtro.</p>
   </section>
@@ -243,24 +243,24 @@
     </div>
     <div id="estab-exemplos" class="grade" hidden></div>
     <h3 class="periodo periodo-dia" id="estab-titulo-dia">Durante o dia</h3>
-    <div id="estab-dia" aria-live="polite" aria-busy="true" class="grade"></div>
+    <div id="estab-dia" aria-busy="true" class="grade"></div>
     <h3 class="periodo periodo-noite" id="estab-titulo-noite">À noite</h3>
-    <div id="estab-noite" aria-live="polite" aria-busy="true" class="grade"></div>
+    <div id="estab-noite" aria-busy="true" class="grade"></div>
     <h3 class="periodo periodo-madrugada" id="estab-titulo-madrugada">De madrugada</h3>
-    <div id="estab-madrugada" aria-live="polite" aria-busy="true" class="grade"></div>
+    <div id="estab-madrugada" aria-busy="true" class="grade"></div>
     <p id="estab-vazio" class="aviso estado-vazio" role="status" hidden>Estabelecimentos em breve. Estamos fechando parcerias na cidade.</p>
   </section>
 
   <section id="turismo" aria-labelledby="titulo-turismo">
     <h2 id="titulo-turismo">Pontos turísticos</h2>
     <p id="turismo-fonte" class="aviso" role="status"></p>
-    <div id="lista-turismo" aria-live="polite" aria-busy="true" class="grade"></div>
+    <div id="lista-turismo" aria-busy="true" class="grade"></div>
     <p id="turismo-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum ponto turístico nesta busca.</p>
   </section>
 
   <section id="arredores" aria-labelledby="titulo-arredores">
     <h2 id="titulo-arredores">Arredores</h2>
-    <div id="lista-arredores" aria-live="polite" aria-busy="true" class="grade"></div>
+    <div id="lista-arredores" aria-busy="true" class="grade"></div>
     <p id="arredores-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum lugar dos arredores nesta busca.</p>
   </section>
 
@@ -342,7 +342,7 @@
         <button type="button" class="filtro-mapa" aria-pressed="false" data-mapa-filtro="arredores">Arredores</button>
       </div>
       <div class="mapa-moldura">
-        <div id="mapa-tela" role="application" aria-label="Mapa interativo de Uruguaiana. Arraste para mover e toque em um pino para ver o resumo.">
+        <div id="mapa-tela" role="group" aria-label="Mapa interativo de Uruguaiana. Arraste para mover e toque em um pino para ver o resumo.">
           <div id="mapa-blocos" aria-hidden="true"></div>
           <div id="mapa-pinos"></div>
           <div class="mapa-controles">
@@ -366,6 +366,11 @@
         <li><span class="pino-legenda pino-arredores"></span> Arredores</li>
       </ul>
       <p class="aviso">Arraste para mover. Toque em um pino para ver o resumo e a rota. Empresa só aparece após contrato e ativação.</p>
+      <details id="mapa-lista" class="mapa-lista">
+        <summary>Lugares do mapa em lista</summary>
+        <p class="aviso">Mesmos lugares dos pinos, em texto. Toque em um nome para ver o resumo e a rota.</p>
+        <ul id="mapa-lista-itens"></ul>
+      </details>
     </div>
   </section>
 
@@ -593,7 +598,7 @@
   <section id="minhas-fotos" aria-labelledby="titulo-minhas-fotos" hidden>
     <h2 id="titulo-minhas-fotos">Minhas fotos enviadas</h2>
     <p class="aviso">Foto enviada fica oculta até a aprovação. Depois aparece no card, com crédito.</p>
-    <div id="lista-minhas-fotos" class="grade" aria-live="polite"></div>
+    <div id="lista-minhas-fotos" class="grade"></div>
     <p id="minhas-fotos-msg" class="aviso" role="status"></p>
   </section>
 
@@ -856,15 +861,15 @@
   <h2 id="titulo-avaliacao">Avaliações</h2>
   <p id="avaliacao-alvo" class="meta"></p>
   <p id="avaliacao-descricao" class="aviso">Nota e comentário aparecem após aprovação. Sem link, e-mail ou telefone. O autor não é identificado.</p>
-  <div id="avaliacao-comentarios" aria-live="polite"></div>
+  <div id="avaliacao-comentarios"></div>
   <form id="form-avaliacao" autocomplete="off">
     <fieldset class="estrelas">
       <legend>Sua nota</legend>
-      <label><input type="radio" name="nota-avaliacao" value="1"> 1 ★</label>
-      <label><input type="radio" name="nota-avaliacao" value="2"> 2 ★</label>
-      <label><input type="radio" name="nota-avaliacao" value="3"> 3 ★</label>
-      <label><input type="radio" name="nota-avaliacao" value="4"> 4 ★</label>
-      <label><input type="radio" name="nota-avaliacao" value="5"> 5 ★</label>
+      <label><input type="radio" name="nota-avaliacao" value="1" aria-label="1 estrela"> 1 <span aria-hidden="true">★</span></label>
+      <label><input type="radio" name="nota-avaliacao" value="2" aria-label="2 estrelas"> 2 <span aria-hidden="true">★</span></label>
+      <label><input type="radio" name="nota-avaliacao" value="3" aria-label="3 estrelas"> 3 <span aria-hidden="true">★</span></label>
+      <label><input type="radio" name="nota-avaliacao" value="4" aria-label="4 estrelas"> 4 <span aria-hidden="true">★</span></label>
+      <label><input type="radio" name="nota-avaliacao" value="5" aria-label="5 estrelas"> 5 <span aria-hidden="true">★</span></label>
     </fieldset>
     <label>Comentário (opcional, até 280 caracteres)
       <textarea id="avaliacao-comentario" maxlength="280" rows="3" placeholder="Conte como foi, sem dados pessoais."></textarea>
