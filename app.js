@@ -1473,6 +1473,7 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
   try {
     localStorage.removeItem(CHAVE_ESTADO);
     localStorage.removeItem("bora-uruguaiana-faixa-etaria");
+    localStorage.removeItem("conecta-clima-cache");
     if (typeof window.temaVoltarAoAparelho === "function") window.temaVoltarAoAparelho();
   } catch (e) { /* sem armazenamento */ }
   document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => { r.checked = false; });
@@ -3036,6 +3037,136 @@ prepararConta();
 desenharTudo();
 carregarDadosReais();
 
+
+/* Clima em Uruguaiana (Open-Meteo, gratuito e sem chave).
+   Coordenadas fixas da cidade: nenhuma localização é pedida.
+   Cache curto no aparelho; se a fonte falhar, mostra a última
+   leitura guardada com aviso, ou mensagem honesta — nunca inventa. */
+(function climaCidade() {
+  const msg = document.getElementById("clima-msg");
+  const agora = document.getElementById("clima-agora");
+  const dias = document.getElementById("clima-dias");
+  const tentar = document.getElementById("clima-tentar");
+  if (!msg || !agora || !dias || !tentar) return;
+  const CHAVE = "conecta-clima-cache";
+  const VALIDADE_MS = 30 * 60 * 1000;
+  const URL_CLIMA = "https://api.open-meteo.com/v1/forecast?latitude=-29.76&longitude=-57.09"
+    + "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m"
+    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+    + "&timezone=America%2FSao_Paulo&forecast_days=5";
+
+  function condicao(codigo) {
+    const mapa = {
+      0: ["☀️", "Céu limpo"], 1: ["🌤️", "Quase limpo"], 2: ["⛅", "Parcialmente nublado"],
+      3: ["☁️", "Nublado"], 45: ["🌫️", "Neblina"], 48: ["🌫️", "Neblina"],
+      51: ["🌦️", "Garoa leve"], 53: ["🌦️", "Garoa"], 55: ["🌦️", "Garoa forte"],
+      56: ["🌦️", "Garoa gelada"], 57: ["🌦️", "Garoa gelada"],
+      61: ["🌧️", "Chuva leve"], 63: ["🌧️", "Chuva"], 65: ["🌧️", "Chuva forte"],
+      66: ["🌧️", "Chuva gelada"], 67: ["🌧️", "Chuva gelada"],
+      71: ["❄️", "Neve leve"], 73: ["❄️", "Neve"], 75: ["❄️", "Neve forte"], 77: ["❄️", "Neve"],
+      80: ["🌦️", "Pancadas leves"], 81: ["🌧️", "Pancadas de chuva"], 82: ["⛈️", "Pancadas fortes"],
+      85: ["❄️", "Neve"], 86: ["❄️", "Neve"],
+      95: ["⛈️", "Trovoada"], 96: ["⛈️", "Trovoada com granizo"], 99: ["⛈️", "Trovoada com granizo"]
+    };
+    return mapa[codigo] || ["🌡️", "Tempo variável"];
+  }
+  function numero(valor) { return typeof valor === "number" && isFinite(valor) ? Math.round(valor) : null; }
+  function dica(dados) {
+    const codigo = dados.current.weather_code;
+    const temp = dados.current.temperature_2m;
+    const chuvaHoje = dados.daily.precipitation_probability_max
+      ? dados.daily.precipitation_probability_max[0] : null;
+    if (codigo >= 95) return "Trovoada: melhor encontro em lugar coberto.";
+    if ((codigo >= 51 && codigo <= 67) || (codigo >= 80 && codigo <= 82) || (chuvaHoje !== null && chuvaHoje >= 60))
+      return "Chance de chuva: leve guarda-chuva ou prefira lugar coberto.";
+    if (temp >= 32) return "Calor forte: água, sombra e protetor solar.";
+    if (temp <= 12) return "Frio: leve agasalho para encontro ao ar livre.";
+    return "Tempo bom para encontro ao ar livre.";
+  }
+  function nomeDia(dataISO, indice) {
+    if (indice === 0) return "Hoje";
+    if (indice === 1) return "Amanhã";
+    const data = new Date(dataISO + "T12:00:00");
+    return data.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+  }
+  function desenhar(dados, guardadoEm) {
+    const atual = dados.current, diario = dados.daily;
+    const [icone, texto] = condicao(atual.weather_code);
+    document.getElementById("clima-icone").textContent = icone;
+    document.getElementById("clima-temp").textContent = numero(atual.temperature_2m) + "°C";
+    document.getElementById("clima-condicao").textContent = texto + " agora";
+    const partes = [];
+    if (numero(atual.apparent_temperature) !== null)
+      partes.push("Sensação de " + numero(atual.apparent_temperature) + "°C");
+    if (numero(diario.temperature_2m_min[0]) !== null && numero(diario.temperature_2m_max[0]) !== null)
+      partes.push("hoje entre " + numero(diario.temperature_2m_min[0]) + "°C e " + numero(diario.temperature_2m_max[0]) + "°C");
+    if (numero(atual.wind_speed_10m) !== null)
+      partes.push("vento de " + numero(atual.wind_speed_10m) + " km/h");
+    document.getElementById("clima-detalhes").textContent = partes.join(" · ") + ".";
+    document.getElementById("clima-dica").textContent = dica(dados);
+    dias.textContent = "";
+    diario.time.slice(0, 5).forEach((dataISO, i) => {
+      const [iconeDia, textoDia] = condicao(diario.weather_code[i]);
+      const li = document.createElement("li");
+      const nome = document.createElement("span"); nome.className = "clima-dia-nome";
+      nome.textContent = nomeDia(dataISO, i);
+      const temp = document.createElement("span"); temp.className = "clima-dia-temp";
+      temp.textContent = iconeDia + " " + numero(diario.temperature_2m_min[i]) + "°–"
+        + numero(diario.temperature_2m_max[i]) + "°C";
+      const chuva = document.createElement("span"); chuva.className = "clima-dia-chuva";
+      const chance = diario.precipitation_probability_max
+        ? numero(diario.precipitation_probability_max[i]) : null;
+      chuva.textContent = textoDia + (chance !== null ? " · chuva " + chance + "%" : "");
+      li.append(nome, temp, chuva);
+      dias.appendChild(li);
+    });
+    agora.hidden = false;
+    dias.hidden = false;
+    tentar.hidden = true;
+    if (guardadoEm) {
+      const minutos = Math.max(1, Math.round((Date.now() - guardadoEm) / 60000));
+      msg.textContent = "Última leitura guardada há " + minutos + " min. A fonte não respondeu agora.";
+    } else {
+      msg.textContent = "";
+    }
+  }
+  function valido(dados) {
+    return dados && dados.current && numero(dados.current.temperature_2m) !== null
+      && dados.daily && Array.isArray(dados.daily.time) && dados.daily.time.length > 0
+      && Array.isArray(dados.daily.temperature_2m_max);
+  }
+  function lerCache() {
+    try {
+      const guardado = JSON.parse(localStorage.getItem(CHAVE));
+      if (guardado && valido(guardado.dados) && typeof guardado.em === "number") return guardado;
+    } catch (e) { /* sem cache */ }
+    return null;
+  }
+  async function carregar() {
+    const cache = lerCache();
+    if (cache && Date.now() - cache.em < VALIDADE_MS) { desenhar(cache.dados, 0); return; }
+    try {
+      const resposta = await fetch(URL_CLIMA, { headers: { "Accept": "application/json" } });
+      if (!resposta.ok) throw new Error("fonte");
+      const dados = await resposta.json();
+      if (!valido(dados)) throw new Error("fonte");
+      try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), dados })); } catch (e) { /* sem armazenamento */ }
+      desenhar(dados, 0);
+    } catch (e) {
+      if (cache) { desenhar(cache.dados, cache.em); return; }
+      agora.hidden = true;
+      dias.hidden = true;
+      msg.textContent = "Clima indisponível agora. O restante do aplicativo funciona normalmente.";
+      tentar.hidden = false;
+    }
+  }
+  tentar.addEventListener("click", () => {
+    tentar.hidden = true;
+    msg.textContent = "Carregando o clima…";
+    carregar();
+  });
+  carregar();
+})();
 
 /* Ajuda de instalação (iPhone, Android e computador) */
 (function ajudaInstalar() {

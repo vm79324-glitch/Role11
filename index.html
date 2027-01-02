@@ -53,7 +53,7 @@
 }
 </script>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kXgWfjkLXETnE4h24V0BEoJSCkqtqNuj5g0qvVgsoRU='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kXgWfjkLXETnE4h24V0BEoJSCkqtqNuj5g0qvVgsoRU='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Conecta Uruguaiana — Encontros, empresas e turismo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -70,6 +70,7 @@
   <p class="marca">Encontros, empresas e turismo</p>
   <h1>Conecta Uruguaiana</h1>
   <nav class="atalhos" aria-label="Ir para uma seção">
+    <a href="#clima">Clima</a>
     <a href="#agenda">Agenda da semana</a>
     <a href="#roles">Encontros</a>
     <a href="#estabelecimentos">Estabelecimentos</a>
@@ -105,6 +106,22 @@
     <p class="aviso">Sem conteúdo real, a tela mostra <strong>exemplos rotulados</strong>.</p>
   </section>
 
+
+  <section id="clima" aria-labelledby="titulo-clima">
+    <h2 id="titulo-clima">Clima em Uruguaiana</h2>
+    <div class="cartao clima-cartao" aria-live="polite">
+      <p id="clima-msg" class="aviso" role="status">Carregando o clima…</p>
+      <div id="clima-agora" hidden>
+        <p class="clima-temperatura"><span id="clima-icone" aria-hidden="true">🌤️</span> <span id="clima-temp">—</span></p>
+        <p class="clima-condicao" id="clima-condicao"></p>
+        <p class="meta" id="clima-detalhes"></p>
+        <p class="clima-dica" id="clima-dica"></p>
+      </div>
+      <ul id="clima-dias" class="clima-dias" hidden></ul>
+      <div class="acoes"><button type="button" id="clima-tentar" class="botao-secundario" hidden>Tentar novamente</button></div>
+      <p class="aviso fonte">Fonte gratuita: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Sem pedir sua localização.</p>
+    </div>
+  </section>
 
   <section id="instalar" class="instalar" aria-labelledby="titulo-instalar" hidden>
     <div class="instalar-topo">
