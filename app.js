@@ -918,6 +918,17 @@ function encerrarSessaoLocal() {
   const secaoAdmin = document.getElementById("admin");
   if (secaoAdmin) secaoAdmin.hidden = true;
 }
+
+/* Limites anti-spam do servidor (SQL 15): mensagem clara em português. */
+function mensagemLimite(e) {
+  const d = (e && e.detalhe) || "";
+  if (d.includes("limite_denuncias_hora")) return "Muitas denúncias em pouco tempo. Espera um pouco e tenta de novo — em risco imediato, liga 190 ou Disque 100.";
+  if (d.includes("limite_denuncias_dia")) return "Atingiste o limite de denúncias de hoje. Em risco imediato, liga 190 ou Disque 100.";
+  if (d.includes("limite_interesses")) return "Muitas marcações em pouco tempo. Espera um instante e tenta de novo.";
+  if (d.includes("limite_roles_dia")) return "Atingiste o limite de rolês/anúncios de hoje. Tenta de novo amanhã.";
+  if (d.includes("limite_empresas_dia")) return "Atingiste o limite de empresas de hoje. Tenta de novo amanhã.";
+  return "";
+}
 async function chamarBackend(caminho, opcoes) {
   if (!BACKEND) throw new Error("backend-nao-configurado");
   const opts = opcoes || {};
@@ -1405,7 +1416,8 @@ async function marcarInteresseReal(alvo, id, marca) {
     await carregarDadosReais();
     desenharTudo();
   } catch (e) {
-    if (msg) msg.textContent = "O servidor não aceitou a marcação agora. Confere tua conexão e tenta de novo.";
+    if (msg) msg.textContent = mensagemLimite(e) ||
+      "O servidor não aceitou a marcação agora. Confere tua conexão e tenta de novo.";
   }
 }
 async function sincronizarFaixaNoPerfil() {
@@ -1578,7 +1590,8 @@ if (formDenuncia) {
         : "Denúncia enviada para a administração. Obrigado por ajudar a manter o aplicativo seguro.";
       setTimeout(() => document.getElementById("dialogo-denuncia").close(), 1800);
     } catch (e) {
-      msg.textContent = tabelaAusente(e) || e.status === 404
+      msg.textContent = mensagemLimite(e) ? mensagemLimite(e)
+        : tabelaAusente(e) || e.status === 404
         ? "A denúncia ainda está sendo preparada no servidor. Tenta de novo em alguns dias; em risco imediato, liga 190 ou Disque 100."
         : "O servidor não aceitou a denúncia agora. Confere tua conexão e tenta de novo.";
     } finally {
