@@ -395,3 +395,11 @@ html[data-tema="escuro"] .clima-dias li{background:#1a2948}
 .transporte-cartao{display:grid;gap:.35rem;align-content:start}
 .transporte-cartao h3,.transporte-cartao p{margin:0}
 .transporte-lista{margin:0;padding-left:1.15rem;display:grid;gap:.3rem}
+
+/* Saúde verificada */
+.saude-grade{grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))}
+.saude-cartao{display:grid;gap:.35rem;align-content:start}
+.saude-cartao h3,.saude-cartao p{margin:0}
+.saude-postos{margin-top:1rem}
+.saude-postos summary{font-weight:800;cursor:pointer;padding:.6rem 0}
+.saude-lista{margin:.5rem 0;padding-left:1.15rem;display:grid;gap:.45rem}
