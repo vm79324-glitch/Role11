@@ -122,8 +122,11 @@
       <input type="search" id="campo-busca" placeholder="Ex.: café, praça, padaria, rimas…" autocomplete="off" maxlength="60">
     </label>
     <div class="acoes">
+      <button type="button" id="perto-de-mim" aria-pressed="false">📍 Perto de mim</button>
       <button type="button" id="limpar-busca" class="botao-secundario" hidden>Limpar busca</button>
     </div>
+    <p class="aviso">“Perto de mim” pede sua localização só ao tocar, ordena por distância e não guarda nada no servidor. Toque de novo para desligar.</p>
+    <p id="perto-msg" class="aviso" role="status"></p>
     <p id="busca-msg" class="aviso" role="status"></p>
     <p id="compartilhar-msg" class="aviso" role="status"></p>
     <p id="dados-msg" class="aviso" role="status">Carregando conteúdo…</p>

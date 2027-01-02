@@ -154,3 +154,9 @@ input,select,textarea{min-height:2.75rem}
 
 .botao-favorito{flex:0 1 auto !important;color:#92400e !important;border-color:#d97706 !important;font-size:.9rem;padding:.45rem .9rem !important}
 .botao-favorito.favorito-ativo{background:#fef3c7 !important}
+
+/* Perto de mim: botão e distância aproximada. */
+#perto-de-mim{flex:0 1 auto;background:#ffffff;color:#0369a1;border:1px solid #0369a1;
+  border-radius:.7rem;padding:.7rem 1rem;font-weight:800;cursor:pointer;min-height:2.75rem}
+#perto-de-mim.ativo{background:#0369a1;color:#ffffff}
+.distancia{color:#0369a1;font-weight:700}

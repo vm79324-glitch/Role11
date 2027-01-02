@@ -182,6 +182,33 @@ const ARREDORES = [
   { id: "formosa", nome: "Praia da Formosa", idade: 0, detalhe: "Banho de rio nos dias de calor.", vao: 19, interesse: 31 }
 ];
 
+/* Coordenadas conferidas (SQL 21) para a lista local/offline. */
+const COORDENADAS_LOCAIS = {
+  "Café Havanna": [-29.75111, -57.08704],
+  "Cicci Delicatéssen, Café e Bistrô": [-29.75417, -57.08785],
+  "Colonial Padaria": [-29.75687, -57.08410],
+  "Quiero Café": [-29.75691, -57.08880],
+  "Bodegón da Esquina — Av. Presidente Vargas": [-29.75820, -57.08299],
+  "Bodegón da Esquina — Domingos de Almeida": [-29.75173, -57.08496],
+  "Café da Praça Gastro Pub": [-29.75746, -57.08788],
+  "Casa Modelo": [-29.75295, -57.08955],
+  "Casarão Restaurante e Pizzaria": [-29.75479, -57.08803],
+  "De La Deni": [-29.75259, -57.09021],
+  "Bar do Reci": [-29.75859, -57.09390],
+  "Ferrovia Bar": [-29.74993, -57.08320],
+  "A Biroska Bar e Pub LGBT": [-29.76237, -57.08249],
+  "Praça Barão do Rio Branco": [-29.756248, -57.087259],
+  "Ponte Internacional": [-29.74305, -57.09318],
+  "Orla do Rio Uruguai": [-29.74981, -57.09056],
+  "Teatro Municipal Rosalina Pandolfo Lisboa": [-29.75596, -57.08814],
+  "Catedral Sant'Ana": [-29.75707, -57.08426],
+  "Paso de los Libres": [-29.71558, -57.09518],
+  "Barragem Sanchuri": [-29.53931, -56.80727]
+};
+function coordLocal(nome) {
+  const c = COORDENADAS_LOCAIS[nome];
+  return c ? { lat: c[0], lng: c[1] } : null;
+}
 const CHAVE_ESTADO = "bora-uruguaiana-v1";
 const MAX_ANUNCIOS_LOCAIS = 20;
 
@@ -446,6 +473,88 @@ function combinaBusca(...campos) {
 function botaoCompartilhar(titulo, texto, secao) {
   return `<div class="acoes"><button type="button" class="botao-compartilhar" data-compartilhar data-compartilhar-titulo="${escapar(titulo)}" data-compartilhar-texto="${escapar(texto)}" data-compartilhar-secao="${escapar(secao)}" aria-label="Compartilhar ${escapar(titulo)}">Compartilhar</button></div>`;
 }
+/* "Perto de mim": localização só após toque, só na memória da página.
+   Nunca é enviada nem guardada no servidor, não vira histórico e some
+   ao desligar ou fechar. Distância só com coordenada confiável do lugar;
+   sem coordenada, nenhuma distância é inventada. */
+let minhaLocalizacao = null; /* { lat, lng } só nesta página aberta */
+function coordenadaSegura(lat, lng) {
+  const a = Number(lat), o = Number(lng);
+  if (!Number.isFinite(a) || !Number.isFinite(o)) return null;
+  if (a < -90 || a > 90 || o < -180 || o > 180 || (a === 0 && o === 0)) return null;
+  return { lat: a, lng: o };
+}
+function distanciaKm(item) {
+  if (!minhaLocalizacao || !item || !item.coord) return null;
+  const rad = g => g * Math.PI / 180;
+  const dLat = rad(item.coord.lat - minhaLocalizacao.lat);
+  const dLng = rad(item.coord.lng - minhaLocalizacao.lng);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(minhaLocalizacao.lat)) * Math.cos(rad(item.coord.lat)) *
+    Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function textoDistancia(item) {
+  const d = distanciaKm(item);
+  if (d === null) return "";
+  const texto = d < 1
+    ? "a cerca de " + Math.max(50, Math.round(d * 1000 / 50) * 50) + " m de você"
+    : "a cerca de " + d.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " km de você";
+  return `<p class="meta distancia">📍 ${escapar(texto)}</p>`;
+}
+function ordenarPerto(lista) {
+  if (!minhaLocalizacao) return lista;
+  return lista.slice().sort((a, b) => {
+    const da = distanciaKm(a), db = distanciaKm(b);
+    if (da === null && db === null) return 0;
+    if (da === null) return 1; /* sem coordenada vai para o fim */
+    if (db === null) return -1;
+    return da - db;
+  });
+}
+const botaoPerto = document.getElementById("perto-de-mim");
+function atualizarBotaoPerto(mensagem) {
+  if (botaoPerto) {
+    botaoPerto.classList.toggle("ativo", !!minhaLocalizacao);
+    botaoPerto.setAttribute("aria-pressed", String(!!minhaLocalizacao));
+    botaoPerto.textContent = minhaLocalizacao ? "📍 Perto de mim: ligado" : "📍 Perto de mim";
+  }
+  const msg = document.getElementById("perto-msg");
+  if (msg && mensagem !== undefined) msg.textContent = mensagem;
+}
+if (botaoPerto) botaoPerto.addEventListener("click", () => {
+  if (minhaLocalizacao) {
+    minhaLocalizacao = null;
+    atualizarBotaoPerto("Desligado. Sua localização foi apagada desta página.");
+    desenharTudo();
+    return;
+  }
+  if (!("geolocation" in navigator)) {
+    atualizarBotaoPerto("Este aparelho não oferece localização ao aplicativo.");
+    return;
+  }
+  botaoPerto.disabled = true;
+  atualizarBotaoPerto("Pedindo sua localização…");
+  navigator.geolocation.getCurrentPosition(
+    posicao => {
+      botaoPerto.disabled = false;
+      minhaLocalizacao = coordenadaSegura(posicao.coords.latitude, posicao.coords.longitude);
+      atualizarBotaoPerto(minhaLocalizacao
+        ? "Ligado: lugares ordenados por distância aproximada. Nada foi guardado no servidor."
+        : "Não consegui ler sua localização. Tente novamente.");
+      desenharTudo();
+    },
+    erro => {
+      botaoPerto.disabled = false;
+      minhaLocalizacao = null;
+      atualizarBotaoPerto(erro && erro.code === 1
+        ? "Permissão negada. Sem problema: o aplicativo funciona sem localização."
+        : "Não consegui obter sua localização agora. Tente novamente.");
+      desenharTudo();
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+});
+
 async function compartilhar(botao) {
   const titulo = botao.dataset.compartilharTitulo || "Bora, Uruguaiana!";
   const texto = botao.dataset.compartilharTexto || titulo;
@@ -710,6 +819,7 @@ function desenharRoles() {
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
+      ${textoDistancia(r)}
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento", r.titulo)}
       ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Bora, Uruguaiana!", "roles")}
       ${r.real ? botaoFavorito("event", r.id, r.titulo, "roles", r.idade) : ""}
@@ -730,8 +840,8 @@ function desenharEstabelecimentos() {
         ? doServidor.concat(ESTABELECIMENTOS_REAIS.filter(local =>
             !doServidor.some(servidor =>
               normalizarBusca(servidor.nome) === normalizarBusca(local.nome)))
-            .map(local => ({ ...local, visivel: false })))
-        : ESTABELECIMENTOS_REAIS.map(local => ({ ...local, visivel: false })))
+            .map(local => ({ ...local, visivel: false, coord: coordLocal(local.nome) })))
+        : ESTABELECIMENTOS_REAIS.map(local => ({ ...local, visivel: false, coord: coordLocal(local.nome) })))
     : (doServidor || []).filter(e => e.visivel);
   avisoFonte("estab-fonte", souAdmin
     ? "Visão do administrador: empresa oculta aparece só para você, até fechar contrato e ativar na página Administrador."
@@ -740,9 +850,9 @@ function desenharEstabelecimentos() {
       : "Exemplos de como sua empresa pode aparecer. Parcerias em fechamento.");
   let totalEstab = 0;
   for (const periodo of ["dia", "noite", "madrugada"]) {
-    const doPeriodo = lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade) &&
+    const doPeriodo = ordenarPerto(lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade) &&
       combinaBusca(e.nome, e.categoria, e.detalhe, e.endereco, e.horario) &&
-      (!soAbertosAgora || estadoAberto(e).startsWith("Aberto")));
+      (!soAbertosAgora || estadoAberto(e).startsWith("Aberto"))));
     totalEstab += doPeriodo.length;
     const tituloPeriodo = document.getElementById("estab-titulo-" + periodo);
     if (tituloPeriodo) tituloPeriodo.hidden = doPeriodo.length === 0;
@@ -760,6 +870,7 @@ function desenharEstabelecimentos() {
           ${e.categoria ? `<p class="meta">${escapar(e.categoria)}</p>` : ""}
           <p class="meta">${escapar(e.detalhe)}</p>
           ${e.endereco ? `<p class="meta">📍 ${escapar(e.endereco)}</p>` : ""}
+          ${textoDistancia(e)}
           <p class="meta">🕐 ${escapar(e.horario)}${aberto ? ` · <strong class="${aberto.startsWith("Aberto") ? "aberto" : "fechado"}">${escapar(aberto)}</strong>` : ""}</p>
           <div class="acoes">
             ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer" aria-label="Ver ${escapar(e.nome)} no Google Maps (abre em nova guia)">Ver no Google Maps</a>` : ""}
@@ -806,14 +917,15 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
   if (fonteId) avisoFonte(fonteId, reais
     ? "Lugares reais publicados no servidor, com contagem real."
     : "Pontos reais da cidade; as contagens abaixo ainda são de exemplo até o servidor ter lugares publicados.");
-  const lugares = (reais || lugaresExemplo)
-    .filter(l => podeVerIdade(l.idade) && combinaBusca(l.nome, l.detalhe, l.local));
+  const lugares = ordenarPerto((reais || lugaresExemplo.map(l => ({ ...l, coord: coordLocal(l.nome) })))
+    .filter(l => podeVerIdade(l.idade) && combinaBusca(l.nome, l.detalhe, l.local)));
   document.getElementById(elementoId).innerHTML = lugares.map(l => `
     <article class="cartao">
       <div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
+      ${textoDistancia(l)}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar", l.nome)}
       ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Bora, Uruguaiana!", secao)}
       ${l.real ? botaoFavorito("place", l.id, l.nome, secao, l.idade) : ""}
@@ -1729,16 +1841,16 @@ async function carregarDadosReais() {
   estadoCarregamento(true, "Carregando conteúdo…", dadosComErro);
   const [eventos, empresas, lugares, contEventos, contLugares] = await Promise.allSettled([
     lerTabelaReal([
-      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status,age_rating,has_alcohol&status=eq.published&order=starts_at.asc.nullslast&limit=100",
+      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status,age_rating,has_alcohol,latitude,longitude&status=eq.published&order=starts_at.asc.nullslast&limit=100",
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
     ]),
     lerTabelaReal([
-      "/rest/v1/businesses?select=id,name,category,categoria_rotulo,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,periodo,horarios,photo_url,photo_credit,photo_status,source_url,verified_at,public_visible&status=eq.approved&order=name.asc&limit=100",
+      "/rest/v1/businesses?select=id,name,category,categoria_rotulo,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,periodo,horarios,photo_url,photo_credit,photo_status,source_url,verified_at,public_visible,latitude,longitude&status=eq.approved&order=name.asc&limit=100",
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status&status=eq.approved&order=name.asc&limit=100"
     ]),
     lerTabelaReal([
-      "/rest/v1/places?select=id,name,cat,area,note,tag,address,detail,location_text,kind,status,age_rating,has_alcohol&status=in.(published,approved)&order=name.asc&limit=100",
+      "/rest/v1/places?select=id,name,cat,area,note,tag,address,detail,location_text,kind,status,age_rating,has_alcohol,lat,lng&status=in.(published,approved)&order=name.asc&limit=100",
       "/rest/v1/places?select=id,name,cat,area,note,tag,address,status&status=in.(published,approved)&order=name.asc&limit=100"
     ]),
     lerTabelaReal(["/rest/v1/event_interest_counts?select=*&limit=500"]),
@@ -1762,6 +1874,7 @@ async function carregarDadosReais() {
         horario: horarioDoServidor(linha),
         ...datasDoEncontro(linha),
         idade: idadeDoServidor(linha, periodo === "madrugada" ? 18 : 14),
+        coord: coordenadaSegura(linha.latitude, linha.longitude),
         vao: contagem.vao, interesse: contagem.interesse };
     }).filter(Boolean);
   }
@@ -1792,6 +1905,7 @@ async function carregarDadosReais() {
         foto: linha.photo_status === "approved" && /^https:\/\//.test(String(linha.photo_url || "")) ? String(linha.photo_url) : "",
         fotoCredito: textoLimpo(String(linha.photo_credit || ""), 100),
         fonte: /^https:\/\//.test(String(linha.source_url || "")) ? String(linha.source_url) : "",
+        coord: coordenadaSegura(linha.latitude, linha.longitude),
         horario: textoLimpo(String(linha.hours_text || ""), 160) ||
           "Horário a confirmar com o estabelecimento" };
     }).filter(Boolean);
@@ -1807,6 +1921,7 @@ async function carregarDadosReais() {
         idade: idadeDoServidor(linha, 0),
         detalhe: textoLimpo(String(linha.detail || linha.note || linha.tag || "Ponto de Uruguaiana"), 180),
         local: textoLimpo(String(linha.location_text || linha.address || linha.area || ""), 110),
+        coord: coordenadaSegura(linha.lat, linha.lng),
         vao: contagem.vao, interesse: contagem.interesse };
     }).filter(Boolean);
     dadosReais.turismo = convertidos.filter(l => !l.arredores);
