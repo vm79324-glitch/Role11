@@ -342,3 +342,19 @@ html[data-tema="escuro"] .mapa-atribuicao a{color:#7dd3fc}
 html[data-tema="escuro"] #mapa-perto{background:#1a2948;color:#7dd3fc;border-color:#7dd3fc}
 html[data-tema="escuro"] #mapa-perto.ativo{background:#0369a1;color:#ffffff}
 html[data-tema="escuro"] .mapa-pino.selecionado span{outline-color:#f2f5ff}
+
+/* Correção do topo (2027-01-02): botões menores e faixa própria acima
+   da frase, sem sobrepor “Encontros, empresas e turismo” em nenhuma
+   largura, no claro ou no escuro. */
+.topo{padding-top:4.7rem}
+.topo .marca{margin-top:.15rem}
+.botao-tema,.conta-topo{top:.85rem;min-height:2.55rem;padding:.45rem .8rem;font-size:.88rem}
+.botao-tema{left:.85rem}
+.conta-topo{right:.85rem;max-width:10rem}
+@media (max-width:480px){
+  .topo{padding-top:4.55rem}
+  .botao-tema,.conta-topo{top:.75rem;padding:.42rem .68rem;font-size:.84rem}
+  .botao-tema{left:.75rem}
+  .conta-topo{right:.75rem;max-width:8.6rem}
+  .topo .marca{font-size:.76rem;letter-spacing:.11em}
+}
