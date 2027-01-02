@@ -213,7 +213,7 @@ function anuncioSeguro(bruto) {
            vao: contagemSegura(bruto.vao), interesse: contagemSegura(bruto.interesse) };
 }
 function estadoSeguro(bruto) {
-  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, favoritos: [] };
+  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, favoritos: [], lembretes: false, lembretesAvisados: {} };
   if (!bruto || typeof bruto !== "object") return limpo;
   if (bruto.marcas && typeof bruto.marcas === "object") {
     for (const [id, marca] of Object.entries(bruto.marcas)) {
@@ -240,6 +240,13 @@ function estadoSeguro(bruto) {
       vistosFav.add(tipo+":"+id);
       limpo.favoritos.push({ tipo, id, nome, secao, idade: idadeSegura(f.idade) });
       if (limpo.favoritos.length >= 200) break;
+    }
+  }
+  limpo.lembretes = bruto.lembretes === true;
+  if (bruto.lembretesAvisados && typeof bruto.lembretesAvisados === "object") {
+    for (const [id, dia] of Object.entries(bruto.lembretesAvisados)) {
+      if (idRealSeguro(id) && typeof dia === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dia))
+        limpo.lembretesAvisados[id] = dia;
     }
   }
   if (bruto.faixa === "14-17" || bruto.faixa === "18+") limpo.faixa = bruto.faixa;
@@ -498,6 +505,87 @@ function seloQuando(r, agora) {
   return String(p.dia).padStart(2, "0") + "/" + String(p.mes).padStart(2, "0");
 }
 
+/* Lembrete de encontro marcado: gratuito e sem spam. A preferência fica
+   neste aparelho; permissão de notificação só é pedida após toque da
+   pessoa. Sem servidor de push: o aviso aparece ao abrir o aplicativo e,
+   com permissão, como notificação local neste aparelho. Nada é enviado
+   em nome de ninguém e encontro passado ou fora da faixa etária não entra. */
+function encontrosMarcados() {
+  const agora = Date.now();
+  const reais = Array.isArray(dadosReais.roles) ? dadosReais.roles : [];
+  return reais
+    .filter(r => marcasReais["evento:" + r.id] === "vou" &&
+      encontroAtual(r, agora) && podeVerIdade(r.idade) && r.inicio)
+    .sort((a, b) => a.inicio - b.inicio);
+}
+function textoQuandoLembrete(r, agora) {
+  const diferenca = numeroDoDiaUruguaiana(r.inicio) -
+    numeroDoDiaUruguaiana(agora || Date.now());
+  if (diferenca <= 0) return "hoje";
+  if (diferenca === 1) return "amanhã";
+  return "em " + seloQuando(r, agora);
+}
+function desenharLembretes() {
+  const secao = document.getElementById("lembretes");
+  if (!secao) return;
+  const caixa = document.getElementById("lembretes-ativar");
+  const lista = document.getElementById("lista-lembretes");
+  const msg = document.getElementById("lembretes-msg");
+  if (caixa) caixa.checked = estado.lembretes === true;
+  const marcados = estado.lembretes ? encontrosMarcados() : [];
+  const proximos = marcados.filter(r =>
+    numeroDoDiaUruguaiana(r.inicio) - numeroDoDiaUruguaiana(Date.now()) <= 7);
+  if (lista) lista.innerHTML = proximos.map(r => `
+    <article class="cartao">
+      <span class="etiqueta quando">${escapar(seloQuando(r))}</span>
+      <h3>Você marcou: ${escapar(r.titulo)}</h3>
+      <p class="meta">${escapar(textoQuandoLembrete(r))} · ${escapar(r.local)} · ${escapar(r.horario)}</p>
+      <div class="acoes"><a class="botao-link" href="#roles">Ver encontro</a></div>
+    </article>`).join("");
+  if (msg) {
+    if (!estado.lembretes) msg.textContent =
+      "Desligado. Ao ligar, o lembrete aparece aqui ao abrir o aplicativo.";
+    else if (!proximos.length) msg.textContent =
+      "Ligado. Nenhum encontro marcado nos próximos 7 dias.";
+    else msg.textContent = "Ligado. Lembrete ao abrir o aplicativo" +
+      ("Notification" in window && Notification.permission === "granted"
+        ? " e notificação neste aparelho." : ".");
+  }
+  avisarLembreteLocal(proximos);
+}
+async function avisarLembreteLocal(proximos) {
+  if (!estado.lembretes || !proximos.length) return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const hoje = new Date().toISOString().slice(0, 10);
+  for (const r of proximos) {
+    const diferenca = numeroDoDiaUruguaiana(r.inicio) - numeroDoDiaUruguaiana(Date.now());
+    if (diferenca > 1 || estado.lembretesAvisados[r.id] === hoje) continue;
+    estado.lembretesAvisados[r.id] = hoje;
+    salvarEstado(estado);
+    const titulo = "Bora, Uruguaiana!";
+    const corpo = "Você marcou: " + r.titulo + " — " + textoQuandoLembrete(r) + ".";
+    try {
+      const registro = "serviceWorker" in navigator
+        ? await navigator.serviceWorker.getRegistration() : null;
+      if (registro) await registro.showNotification(titulo,
+        { body: corpo, icon: "icon-192.png", tag: "lembrete-" + r.id });
+      else new Notification(titulo, { body: corpo, icon: "icon-192.png" });
+    } catch (e) { /* sem notificação: o aviso na tela continua */ }
+  }
+}
+const caixaLembretes = document.getElementById("lembretes-ativar");
+if (caixaLembretes) caixaLembretes.addEventListener("change", async () => {
+  estado.lembretes = caixaLembretes.checked === true;
+  salvarEstado(estado);
+  /* Permissão só após este toque, nunca automática. */
+  if (estado.lembretes && "Notification" in window &&
+      Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch (e) { /* segue sem */ }
+  }
+  desenharLembretes();
+});
+
+
 function desenharRoles() {
   const agora = Date.now();
   const reaisAtuais = Array.isArray(dadosReais.roles)
@@ -646,6 +734,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
 }
 
 function desenharTudo() {
+  desenharLembretes();
   desenharFavoritos();
   desenharRoles();
   desenharEstabelecimentos();
@@ -865,7 +954,8 @@ async function baixarMeusDados() {
       formulario_local: copiaLocal.conta,
       marcas_em_exemplos: copiaLocal.marcas,
       anuncios_de_exemplo: copiaLocal.anuncios,
-      favoritos: copiaLocal.favoritos
+      favoritos: copiaLocal.favoritos,
+      lembretes_encontros_marcados: copiaLocal.lembretes
     },
     conta_google: sessaoAtual && sessaoAtual.user
       ? { nome: sessaoAtual.user.nome, email: sessaoAtual.user.email }
