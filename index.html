@@ -65,8 +65,10 @@
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <header class="topo">
-  <button type="button" id="botao-tema" class="botao-tema" aria-pressed="false" aria-label="Usar tema escuro" title="Tema escuro">🌙 Escuro</button>
-  <a id="botao-conta-topo" class="conta-topo" href="#conta" aria-label="Entrar ou criar conta">Entrar</a>
+  <div class="topo-acoes">
+    <button type="button" id="botao-tema" class="botao-tema" aria-pressed="false" aria-label="Usar tema escuro" title="Tema escuro">🌙 Escuro</button>
+    <a id="botao-conta-topo" class="conta-topo" href="#conta" aria-label="Entrar ou criar conta">Entrar</a>
+  </div>
   <p class="marca">Encontros, empresas e turismo</p>
   <h1>Conecta Uruguaiana</h1>
   <nav class="atalhos" aria-label="Ir para uma seção">
@@ -77,6 +79,7 @@
     <a href="#estabelecimentos">Estabelecimentos</a>
     <a href="#turismo">Pontos turísticos</a>
     <a href="#mapa">Mapa</a>
+    <a href="#telefones">Telefones úteis</a>
     <a href="#anunciar">Anunciar</a>
   </nav>
 </header>
@@ -423,6 +426,18 @@
     </div>
     <p class="aviso">“Apagar minha conta” exclui a conta do servidor. Baixe seus dados antes, se desejar.</p>
     <p id="privacidade-msg" role="status"></p>
+  </section>
+
+
+  <section id="telefones" aria-labelledby="titulo-telefones">
+    <h2 id="titulo-telefones">Telefones úteis</h2>
+    <p>Emergências e serviços da cidade. Toque em <strong>Ligar</strong>.</p>
+    <label class="busca-telefones">Buscar telefone
+      <input type="search" id="campo-telefones" placeholder="Ex.: hospital, rodoviária, prefeitura…" autocomplete="off" maxlength="60">
+    </label>
+    <div class="grade telefones-grade" id="lista-telefones"></div>
+    <p id="telefones-vazio" class="aviso" hidden>Nenhum telefone encontrado.</p>
+    <p class="aviso fonte">Fontes oficiais: <a href="https://www.uruguaiana.rs.gov.br/portal/telefones" target="_blank" rel="noopener noreferrer">Prefeitura</a> · <a href="https://turismo.uruguaiana.rs.gov.br/-telefones-e-informacoes-uteis/" target="_blank" rel="noopener noreferrer">Turismo</a> · <a href="https://turismo.uruguaiana.rs.gov.br/-saude/" target="_blank" rel="noopener noreferrer">Saúde</a> · <a href="https://turismo.uruguaiana.rs.gov.br/-aeroporto-e-rodoviaria/" target="_blank" rel="noopener noreferrer">Aeroporto e rodoviária</a>. Conferidos em 02/01/2027.</p>
   </section>
 
   <section id="contato" aria-labelledby="titulo-contato">

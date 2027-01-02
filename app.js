@@ -3275,8 +3275,49 @@ carregarDadosReais();
   });
 })();
 
+/* Telefones úteis verificados em fontes oficiais (02/01/2027). */
+(function telefonesUteis(){
+  const lista=document.getElementById("lista-telefones"); if(!lista) return;
+  const campo=document.getElementById("campo-telefones");
+  const vazio=document.getElementById("telefones-vazio");
+  const itens=[
+    ["Brigada Militar","190","Emergência policial"],
+    ["SAMU","192","Urgência de saúde"],
+    ["Bombeiros","193","Incêndio e resgate"],
+    ["Disque 100","100","Criança ou adolescente em risco"],
+    ["Atendimento à Mulher","180","Violência contra a mulher"],
+    ["Centro de Valorização da Vida","188","Apoio emocional, 24 horas"],
+    ["Defesa Civil","199","Enchente e desastre"],
+    ["Guarda Civil Municipal","153","Segurança municipal"],
+    ["Prefeitura de Uruguaiana","(55) 3911-3018","Atendimento das 8h às 14h"],
+    ["Hospital Santa Casa","(55) 3414-5500","Hospital da cidade"],
+    ["UPA 24 horas","(55) 3911-3031","Pronto atendimento"],
+    ["Estação Rodoviária","(55) 3412-4859","Ônibus e passagens"],
+    ["Aeroporto Rubem Berta","(55) 3413-1314","Voos e informações"],
+    ["Secretaria de Turismo","(55) 3911-3072","Informações ao visitante"],
+    ["Conselho Tutelar","(55) 3912-6099","Proteção de crianças e adolescentes"]
+  ];
+  function desenhar(){
+    const termo=normalizarBusca(campo?campo.value:"");
+    lista.innerHTML=""; let achou=0;
+    itens.forEach(([nome,numero,descricao])=>{
+      if(termo && !normalizarBusca(nome+" "+numero+" "+descricao).includes(termo)) return;
+      achou++;
+      const card=document.createElement("article"); card.className="cartao telefone-cartao";
+      const h=document.createElement("h3"); h.textContent=nome;
+      const d=document.createElement("p"); d.className="meta"; d.textContent=descricao;
+      const n=document.createElement("p"); n.className="telefone-numero"; n.textContent=numero;
+      const a=document.createElement("a"); a.className="botao-link"; a.href="tel:"+numero.replace(/[^0-9]/g,""); a.textContent="📞 Ligar"; a.setAttribute("aria-label","Ligar para "+nome+", "+numero);
+      card.append(h,d,n,a); lista.appendChild(card);
+    });
+    if(vazio) vazio.hidden=achou>0;
+  }
+  if(campo) campo.addEventListener("input",desenhar);
+  desenhar();
+})();
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => { /* offline é bônus nesta etapa */ });
+    navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(() => { /* offline é bônus nesta etapa */ });
   });
 }
