@@ -357,7 +357,10 @@ function botaoFavorito(tipo, id, nome, secao, idade) {
 function desenharFavoritos() {
   const lista = document.getElementById("lista-favoritos");
   if (!lista) return;
-  const visiveis = estado.favoritos.filter(f => podeVerIdade(f.idade));
+  const visiveis = estado.favoritos.filter(f => podeVerIdade(f.idade) &&
+    (f.tipo !== "business" || souAdmin ||
+      (Array.isArray(dadosReais.estabelecimentos) &&
+        dadosReais.estabelecimentos.some(e => e.visivel && e.id === f.id))));
   lista.innerHTML = visiveis.map(f => `
     <article class="cartao">
       <h3>${escapar(f.nome)} ${seloIdade(f.idade)}</h3>
@@ -512,6 +515,14 @@ function desenharRoles() {
     (filtroTipo === "todos" || r.tipo === filtroTipo) &&
     combinaBusca(r.titulo, r.local, r.horario, TIPOS[r.tipo], PERIODOS[r.periodo],
       seloQuando(r, agora)));
+  const conviteEvento = !reais && !termoBusca ? `
+    <article class="cartao">
+      <span class="etiqueta">Exemplo</span>
+      <h3>Anuncie aqui seu evento</h3>
+      <p class="meta">Seu encontro ou evento para a cidade inteira ver, com data, local e quantas pessoas irão.</p>
+      <div class="acoes"><a class="botao-link" href="#anunciar">Anunciar encontro</a>
+      <a class="botao-link" href="#contato">Falar com a administração</a></div>
+    </article>` : "";
   document.getElementById("lista-roles").innerHTML = visiveis.map(r => `
     <article class="cartao">
       <span class="etiqueta cat-${escapar(r.tipo)}">${escapar(TIPOS[r.tipo] || "")}</span>
@@ -525,25 +536,30 @@ function desenharRoles() {
       ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Bora, Uruguaiana!", "roles")}
       ${r.real ? botaoFavorito("event", r.id, r.titulo, "roles", r.idade) : ""}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
-    </article>`).join("");
-  document.getElementById("roles-vazio").hidden = visiveis.length > 0;
+    </article>`).join("") + conviteEvento;
+  document.getElementById("roles-vazio").hidden = visiveis.length > 0 || !!conviteEvento;
 }
 
 function desenharEstabelecimentos() {
   const doServidor = Array.isArray(dadosReais.estabelecimentos) && dadosReais.estabelecimentos.length
     ? dadosReais.estabelecimentos : null;
-  /* Servidor manda; a lista local conferida só completa o que o servidor
-     não entregou (ex.: bares 18+ ocultos para visitante sem faixa no
-     servidor), sem duplicar card: a chave é o nome normalizado. */
-  const lista = doServidor
-    ? doServidor.concat(ESTABELECIMENTOS_REAIS.filter(local =>
-        !doServidor.some(servidor =>
-          normalizarBusca(servidor.nome) === normalizarBusca(local.nome))))
-    : ESTABELECIMENTOS_REAIS;
-  avisoFonte("estab-fonte", doServidor
-    ? "Estabelecimentos reais aprovados no servidor."
-    : "Estabelecimentos reais de Uruguaiana, conferidos em " + CONFERIDO_EM +
-      " na fonte oficial de turismo da Prefeitura. Foto da fachada entra quando o dono enviar ou autorizar — por enquanto, o botão abre o lugar no Google Maps.");
+  /* Contrato primeiro (decisão do Vinicius): estabelecimento só aparece
+     ao público depois de ativado pelo administrador. Público e conta
+     comum veem só os ativados que o servidor entregou; a lista local
+     conferida e os ocultos aparecem só para o administrador. */
+  const lista = souAdmin
+    ? (doServidor
+        ? doServidor.concat(ESTABELECIMENTOS_REAIS.filter(local =>
+            !doServidor.some(servidor =>
+              normalizarBusca(servidor.nome) === normalizarBusca(local.nome)))
+            .map(local => ({ ...local, visivel: false })))
+        : ESTABELECIMENTOS_REAIS.map(local => ({ ...local, visivel: false })))
+    : (doServidor || []).filter(e => e.visivel);
+  avisoFonte("estab-fonte", souAdmin
+    ? "Visão do administrador: empresa oculta aparece só para você, até fechar contrato e ativar na página Administrador."
+    : lista.length
+      ? "Estabelecimentos parceiros de Uruguaiana."
+      : "Exemplos de como sua empresa pode aparecer. Parcerias em fechamento.");
   let totalEstab = 0;
   for (const periodo of ["dia", "noite", "madrugada"]) {
     const doPeriodo = lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade) &&
@@ -562,7 +578,7 @@ function desenharEstabelecimentos() {
         return `
         <article class="cartao">
           ${foto}
-          <h4>${escapar(e.nome)} ${seloIdade(e.idade)}</h4>
+          <h4>${escapar(e.nome)} ${seloIdade(e.idade)}${e.visivel ? "" : ' <span class="etiqueta">Oculto — aguardando contrato</span>'}</h4>
           ${e.categoria ? `<p class="meta">${escapar(e.categoria)}</p>` : ""}
           <p class="meta">${escapar(e.detalhe)}</p>
           ${e.endereco ? `<p class="meta">📍 ${escapar(e.endereco)}</p>` : ""}
@@ -571,15 +587,38 @@ function desenharEstabelecimentos() {
             ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer" aria-label="Ver ${escapar(e.nome)} no Google Maps (abre em nova guia)">Ver no Google Maps</a>` : ""}
             ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}" aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
           </div>
-          ${botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Bora, Uruguaiana!", "estabelecimentos")}
-          ${botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade)}
-          ${botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome)}
+          ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Bora, Uruguaiana!", "estabelecimentos") : ""}
+          ${e.visivel ? botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade) : ""}
+          ${e.visivel ? botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome) : ""}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
         </article>`;
       }).join("");
   }
+  const exemplos = document.getElementById("estab-exemplos");
+  const mostrarExemplos = !souAdmin && !lista.length && !termoBusca && !soAbertosAgora;
+  if (exemplos) {
+    exemplos.hidden = !mostrarExemplos;
+    exemplos.innerHTML = mostrarExemplos ? `
+      <article class="cartao">
+        <span class="etiqueta">Exemplo</span>
+        <h4>Sua empresa no aplicativo</h4>
+        <p class="meta">Nome, endereço, telefone e horário de funcionamento, separados por dia, noite e madrugada.</p>
+        <div class="acoes"><a class="botao-link" href="#contato">Quero anunciar</a></div>
+      </article>
+      <article class="cartao">
+        <span class="etiqueta">Exemplo</span>
+        <h4>Anuncie aqui sua empresa</h4>
+        <p class="meta">Apareça para quem procura onde ir em Uruguaiana, com botão para ligar e ver no mapa.</p>
+        <div class="acoes"><a class="botao-link" href="#contato">Falar com a administração</a></div>
+      </article>` : "";
+  }
   const vazio = document.getElementById("estab-vazio");
-  if (vazio) vazio.hidden = totalEstab > 0;
+  if (vazio) {
+    vazio.hidden = totalEstab > 0 || mostrarExemplos;
+    vazio.textContent = !souAdmin && !lista.length
+      ? "Estabelecimentos em breve. Estamos fechando parcerias na cidade."
+      : "Nenhum estabelecimento neste filtro.";
+  }
 }
 
 function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, secao, vazioId) {
@@ -1281,6 +1320,18 @@ const SECOES_ADMIN = [
         botaoAdmin("empresa-aprovar", e.id, "Aprovar") +
         botaoAdmin("empresa-recusar", e.id, "Recusar"))
     ).join("") },
+  { id: "admin-contratos", nome: "empresas e contratos",
+    caminho: "/rest/v1/businesses?select=id,name,category,neighborhood,status,public_visible&order=name.asc&limit=100",
+    vazio: "Nenhuma empresa cadastrada.",
+    desenhar: empresas => empresas.map(e =>
+      itemAdmin(e.name || "Empresa sem nome",
+        [e.category, e.neighborhood, e.status,
+         e.public_visible ? "visível ao público" : "Oculto — aguardando contrato"]
+          .filter(Boolean).join(" · "),
+        e.public_visible
+          ? botaoAdmin("empresa-desativar", e.id, "Desativar")
+          : botaoAdmin("empresa-ativar", e.id, "Ativar para o público"))
+    ).join("") },
   { id: "admin-conteudo", nome: "conteúdo",
     caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
     vazio: "Nenhum encontro ou evento no servidor ainda.",
@@ -1342,6 +1393,12 @@ const ACOES_ADMIN = {
     confirmar: "Aprovar esta empresa para aparecer no aplicativo?" },
   "empresa-recusar": { rpc: "admin_review_business", corpo: id => ({ p_business: id, p_status: "rejected" }),
     confirmar: "Recusar esta empresa?" },
+  "empresa-ativar": { rpc: "admin_set_business_visibility",
+    corpo: id => ({ p_business: id, p_visible: true }),
+    confirmar: "Ativar esta empresa para o público? Faça isso só depois do contrato fechado." },
+  "empresa-desativar": { rpc: "admin_set_business_visibility",
+    corpo: id => ({ p_business: id, p_visible: false }),
+    confirmar: "Ocultar esta empresa do público? Os dados ficam guardados." },
   "evento-remover": { rpc: "admin_remove_event", corpo: id => ({ p_event: id, p_reason: null }),
     confirmar: "Remover este encontro/evento do aplicativo?" },
   "denuncia-resolver": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "resolved" }),
@@ -1365,6 +1422,7 @@ document.addEventListener("click", async evento => {
     });
     if (msg) msg.textContent = "Feito. A ação ficou registrada no servidor.";
     await carregarAdmin();
+    carregarDadosReais();
   } catch (e) {
     if (msg) msg.textContent = "Ação não aceita pelo servidor. Verifique sua conta de administrador.";
     botao.disabled = false;
@@ -1471,7 +1529,7 @@ async function carregarDadosReais() {
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
     ]),
     lerTabelaReal([
-      "/rest/v1/businesses?select=id,name,category,categoria_rotulo,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,periodo,horarios,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
+      "/rest/v1/businesses?select=id,name,category,categoria_rotulo,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,periodo,horarios,photo_url,photo_credit,photo_status,source_url,verified_at,public_visible&status=eq.approved&order=name.asc&limit=100",
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status&status=eq.approved&order=name.asc&limit=100"
     ]),
@@ -1517,6 +1575,7 @@ async function carregarDadosReais() {
             Number.isFinite(h[1]) && (h[2] === null || Number.isFinite(h[2])))
         : [];
       return { id: idRealSeguro(String(linha.id || "")) || slugDenuncia(nome),
+        visivel: linha.public_visible === true,
         nome, periodo: PERIODOS[linha.periodo] ? linha.periodo : (bar ? "noite" : "dia"),
         horarios,
         idade: idadeDoServidor(linha, bar ? 18 : 0),
@@ -1737,6 +1796,8 @@ async function prepararConta() {
     } catch (e) { souAdmin = false; }
     const secaoAdmin = document.getElementById("admin");
     if (secaoAdmin) secaoAdmin.hidden = !souAdmin;
+    desenharTudo();
+    carregarDadosReais();
     if (souAdmin) {
       if (msg) msg.textContent = "O servidor reconheceu tua conta como administrador. Tua página está no fim desta tela.";
       carregarAdmin();

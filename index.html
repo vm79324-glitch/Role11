@@ -157,13 +157,14 @@
     <div class="filtros" role="group" aria-label="Filtrar estabelecimentos">
       <button type="button" id="filtro-abertos" aria-pressed="false">Só abertos agora</button>
     </div>
+    <div id="estab-exemplos" class="grade" hidden></div>
     <h3 class="periodo periodo-dia" id="estab-titulo-dia">Durante o dia</h3>
     <div id="estab-dia" aria-live="polite" aria-busy="true" class="grade"></div>
     <h3 class="periodo periodo-noite" id="estab-titulo-noite">À noite</h3>
     <div id="estab-noite" aria-live="polite" aria-busy="true" class="grade"></div>
     <h3 class="periodo periodo-madrugada" id="estab-titulo-madrugada">De madrugada</h3>
     <div id="estab-madrugada" aria-live="polite" aria-busy="true" class="grade"></div>
-    <p id="estab-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum estabelecimento neste filtro.</p>
+    <p id="estab-vazio" class="aviso estado-vazio" role="status" hidden>Estabelecimentos em breve. Estamos fechando parcerias na cidade.</p>
   </section>
 
   <section id="turismo" aria-labelledby="titulo-turismo">
@@ -336,6 +337,11 @@
         <h3>Empresas pendentes</h3>
         <p class="meta">Aprovar ou recusar estabelecimentos novos.</p>
         <div id="admin-empresas"></div>
+      </article>
+      <article class="cartao">
+        <h3>Empresas e contratos</h3>
+        <p class="meta">Empresa oculta aparece só para você. Ative para o público só depois do contrato fechado.</p>
+        <div id="admin-contratos"></div>
       </article>
       <article class="cartao">
         <h3>Conteúdo</h3>
