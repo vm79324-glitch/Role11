@@ -1474,6 +1474,7 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
     localStorage.removeItem(CHAVE_ESTADO);
     localStorage.removeItem("bora-uruguaiana-faixa-etaria");
     localStorage.removeItem("conecta-clima-cache");
+    localStorage.removeItem("conecta-fronteira-cache");
     if (typeof window.temaVoltarAoAparelho === "function") window.temaVoltarAoAparelho();
   } catch (e) { /* sem armazenamento */ }
   document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => { r.checked = false; });
@@ -3163,6 +3164,70 @@ carregarDadosReais();
   tentar.addEventListener("click", () => {
     tentar.hidden = true;
     msg.textContent = "Carregando o clima…";
+    carregar();
+  });
+  carregar();
+})();
+
+/* Fronteira: cotação peso/real (AwesomeAPI, gratuita e sem chave).
+   Referência apenas, com data/hora da fonte; falha mostra última
+   leitura guardada com aviso ou mensagem honesta — nunca inventa. */
+(function fronteiraCotacao() {
+  const msg = document.getElementById("fronteira-msg");
+  const caixa = document.getElementById("fronteira-cotacao");
+  const tentar = document.getElementById("fronteira-tentar");
+  if (!msg || !caixa || !tentar) return;
+  const CHAVE = "conecta-fronteira-cache";
+  const VALIDADE_MS = 30 * 60 * 1000;
+  const URL_COTACAO = "https://economia.awesomeapi.com.br/json/last/ARS-BRL";
+  const fmt = (v, casas) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  function valido(d) {
+    const c = d && d.ARSBRL;
+    return c && isFinite(parseFloat(c.bid)) && parseFloat(c.bid) > 0 && typeof c.create_date === "string";
+  }
+  function desenhar(dados, guardadoEm) {
+    const bid = parseFloat(dados.ARSBRL.bid);
+    document.getElementById("fronteira-valor").textContent = "R$ 1 = " + fmt(1 / bid, 2) + " pesos";
+    document.getElementById("fronteira-equivalencia").textContent =
+      "1.000 pesos ≈ R$ " + fmt(1000 * bid, 2) + " · R$ 100 ≈ " + fmt(100 / bid, 0) + " pesos";
+    const quando = new Date(dados.ARSBRL.create_date.replace(" ", "T"));
+    document.getElementById("fronteira-data").textContent = isNaN(quando)
+      ? "Cotação de referência da fonte."
+      : "Cotação de " + quando.toLocaleDateString("pt-BR") + " às "
+        + quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".";
+    caixa.hidden = false;
+    tentar.hidden = true;
+    msg.textContent = guardadoEm
+      ? "Última leitura guardada há " + Math.max(1, Math.round((Date.now() - guardadoEm) / 60000)) + " min. A fonte não respondeu agora."
+      : "";
+  }
+  function lerCache() {
+    try {
+      const g = JSON.parse(localStorage.getItem(CHAVE));
+      if (g && valido(g.dados) && typeof g.em === "number") return g;
+    } catch (e) { /* sem cache */ }
+    return null;
+  }
+  async function carregar() {
+    const cache = lerCache();
+    if (cache && Date.now() - cache.em < VALIDADE_MS) { desenhar(cache.dados, 0); return; }
+    try {
+      const resposta = await fetch(URL_COTACAO, { headers: { "Accept": "application/json" } });
+      if (!resposta.ok) throw new Error("fonte");
+      const dados = await resposta.json();
+      if (!valido(dados)) throw new Error("fonte");
+      try { localStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), dados })); } catch (e) { /* sem armazenamento */ }
+      desenhar(dados, 0);
+    } catch (e) {
+      if (cache) { desenhar(cache.dados, cache.em); return; }
+      caixa.hidden = true;
+      msg.textContent = "Cotação indisponível agora. Documentos e horário abaixo seguem valendo.";
+      tentar.hidden = false;
+    }
+  }
+  tentar.addEventListener("click", () => {
+    tentar.hidden = true;
+    msg.textContent = "Carregando a cotação…";
     carregar();
   });
   carregar();

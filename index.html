@@ -53,7 +53,7 @@
 }
 </script>
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kXgWfjkLXETnE4h24V0BEoJSCkqtqNuj5g0qvVgsoRU='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co https://api.open-meteo.com; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kXgWfjkLXETnE4h24V0BEoJSCkqtqNuj5g0qvVgsoRU='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co https://api.open-meteo.com https://economia.awesomeapi.com.br; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Conecta Uruguaiana — Encontros, empresas e turismo</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -71,6 +71,7 @@
   <h1>Conecta Uruguaiana</h1>
   <nav class="atalhos" aria-label="Ir para uma seção">
     <a href="#clima">Clima</a>
+    <a href="#fronteira">Fronteira</a>
     <a href="#agenda">Agenda da semana</a>
     <a href="#roles">Encontros</a>
     <a href="#estabelecimentos">Estabelecimentos</a>
@@ -120,6 +121,31 @@
       <ul id="clima-dias" class="clima-dias" hidden></ul>
       <div class="acoes"><button type="button" id="clima-tentar" class="botao-secundario" hidden>Tentar novamente</button></div>
       <p class="aviso fonte">Fonte gratuita: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Sem pedir sua localização.</p>
+    </div>
+  </section>
+
+
+  <section id="fronteira" aria-labelledby="titulo-fronteira">
+    <h2 id="titulo-fronteira">Fronteira — Paso de los Libres</h2>
+    <div class="cartao clima-cartao" aria-live="polite">
+      <p id="fronteira-msg" class="aviso" role="status">Carregando a cotação…</p>
+      <div id="fronteira-cotacao" hidden>
+        <p class="clima-temperatura">💱 <span id="fronteira-valor">—</span></p>
+        <p class="clima-condicao" id="fronteira-equivalencia"></p>
+        <p class="meta" id="fronteira-data"></p>
+      </div>
+      <div class="acoes"><button type="button" id="fronteira-tentar" class="botao-secundario" hidden>Tentar novamente</button></div>
+      <p class="aviso">Cotação de referência: varia ao longo do dia e casas de câmbio praticam outro valor. Confira antes de trocar.</p>
+      <h3>Para atravessar</h3>
+      <ul class="fronteira-lista">
+        <li><strong>Documento:</strong> RG físico emitido há no máximo 10 anos ou passaporte válido. CNH não serve para a migração.</li>
+        <li><strong>Registro:</strong> registre entrada e saída na migração, mesmo em visita de poucas horas.</li>
+        <li><strong>Horário:</strong> ponte aberta 24 horas para carros particulares e ônibus de turismo.</li>
+        <li><strong>De carro:</strong> CNH válida, documento do veículo impresso e Carta Verde impressa.</li>
+        <li><strong>Menores:</strong> documento válido e, conforme o caso, autorização de viagem.</li>
+      </ul>
+      <p class="aviso">Sem informação oficial de fila em tempo real. Regras podem mudar: confirme antes de sair.</p>
+      <p class="aviso fonte">Fontes: <a href="https://docs.awesomeapi.com.br/api-de-moedas" target="_blank" rel="noopener noreferrer">AwesomeAPI</a> (cotação gratuita) · <a href="https://turismo.uruguaiana.rs.gov.br/-consulado-argentino/" target="_blank" rel="noopener noreferrer">Turismo de Uruguaiana</a> · <a href="https://www.argentina.gob.ar/interior/centros-de-frontera/paso-de-los-libres" target="_blank" rel="noopener noreferrer">Centro de Frontera Paso de los Libres</a>.</p>
     </div>
   </section>
 
