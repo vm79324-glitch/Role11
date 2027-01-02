@@ -213,7 +213,7 @@ function anuncioSeguro(bruto) {
            vao: contagemSegura(bruto.vao), interesse: contagemSegura(bruto.interesse) };
 }
 function estadoSeguro(bruto) {
-  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false };
+  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, favoritos: [] };
   if (!bruto || typeof bruto !== "object") return limpo;
   if (bruto.marcas && typeof bruto.marcas === "object") {
     for (const [id, marca] of Object.entries(bruto.marcas)) {
@@ -226,6 +226,20 @@ function estadoSeguro(bruto) {
       const anuncio = anuncioSeguro(item);
       if (anuncio && !vistos.has(anuncio.id)) { vistos.add(anuncio.id); limpo.anuncios.push(anuncio); }
       if (limpo.anuncios.length >= MAX_ANUNCIOS_LOCAIS) break;
+    }
+  }
+  if (Array.isArray(bruto.favoritos)) {
+    const vistosFav = new Set();
+    for (const f of bruto.favoritos) {
+      if (!f || typeof f !== "object") continue;
+      const tipo = ["event","business","place"].includes(f.tipo) ? f.tipo : null;
+      const id = idRealSeguro(String(f.id || ""));
+      const nome = textoLimpo(String(f.nome || ""), 80);
+      const secao = ["roles","estabelecimentos","turismo","arredores"].includes(f.secao) ? f.secao : "sobre";
+      if (!tipo || !id || nome.length < 2 || vistosFav.has(tipo+":"+id)) continue;
+      vistosFav.add(tipo+":"+id);
+      limpo.favoritos.push({ tipo, id, nome, secao, idade: idadeSegura(f.idade) });
+      if (limpo.favoritos.length >= 200) break;
     }
   }
   if (bruto.faixa === "14-17" || bruto.faixa === "18+") limpo.faixa = bruto.faixa;
@@ -329,6 +343,72 @@ function slugDenuncia(nome) {
 function botaoDenuncia(tipo, id, nome) {
   if (!idRealSeguro(String(id || ""))) return "";
   return `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="${escapar(tipo)}" data-denuncia-id="${escapar(id)}" data-denuncia-nome="${escapar(nome)}" aria-label="Denunciar ${escapar(nome)}">Denunciar</button></div>`;
+}
+/* Favoritos: guardados neste aparelho e, com login, sincronizados na
+   tabela favorites do servidor (só os da própria conta). */
+function ehFavorito(tipo, id) {
+  return estado.favoritos.some(f => f.tipo === tipo && f.id === String(id));
+}
+function botaoFavorito(tipo, id, nome, secao, idade) {
+  if (!idRealSeguro(String(id || ""))) return "";
+  const fav = ehFavorito(tipo, id);
+  return `<div class="acoes"><button type="button" class="botao-favorito${fav ? " favorito-ativo" : ""}" data-favoritar="${escapar(tipo)}" data-favorito-id="${escapar(id)}" data-favorito-nome="${escapar(nome)}" data-favorito-secao="${escapar(secao)}" data-favorito-idade="${idadeSegura(idade)}" aria-pressed="${fav}" aria-label="${fav ? "Remover dos favoritos" : "Favoritar"} ${escapar(nome)}">${fav ? "★ Favoritado" : "☆ Favoritar"}</button></div>`;
+}
+function desenharFavoritos() {
+  const lista = document.getElementById("lista-favoritos");
+  if (!lista) return;
+  const visiveis = estado.favoritos.filter(f => podeVerIdade(f.idade));
+  lista.innerHTML = visiveis.map(f => `
+    <article class="cartao">
+      <h3>${escapar(f.nome)} ${seloIdade(f.idade)}</h3>
+      <div class="acoes">
+        <a class="botao-link" href="#${escapar(f.secao)}">Ver na lista</a>
+        <button type="button" class="botao-favorito favorito-ativo" data-favoritar="${escapar(f.tipo)}" data-favorito-id="${escapar(f.id)}" data-favorito-nome="${escapar(f.nome)}" data-favorito-secao="${escapar(f.secao)}" data-favorito-idade="${idadeSegura(f.idade)}" aria-pressed="true" aria-label="Remover dos favoritos ${escapar(f.nome)}">★ Remover</button>
+      </div>
+    </article>`).join("");
+  const vazio = document.getElementById("favoritos-vazio");
+  if (vazio) vazio.hidden = visiveis.length > 0;
+}
+async function sincronizarFavoritoServidor(fav, adicionar) {
+  if (!sessaoAtual || !sessaoAtual.user.id) return;
+  try {
+    await renovarSessaoSePreciso();
+    if (adicionar) {
+      await chamarBackend("/rest/v1/favorites?on_conflict=user_id,target_kind,target_id", {
+        metodo: "POST", autenticado: true,
+        prefer: "resolution=merge-duplicates,return=minimal",
+        corpo: { user_id: sessaoAtual.user.id, target_kind: fav.tipo,
+          target_id: fav.id, target_name: fav.nome, age_rating: fav.idade,
+          place_id: fav.tipo === "place" ? fav.id : null } });
+    } else {
+      await chamarBackend("/rest/v1/favorites?user_id=eq." +
+        encodeURIComponent(sessaoAtual.user.id) + "&target_kind=eq." + fav.tipo +
+        "&target_id=eq." + encodeURIComponent(fav.id),
+        { metodo: "DELETE", autenticado: true });
+    }
+  } catch (e) { /* favorito local continua valendo sem conexão */ }
+}
+async function carregarFavoritosServidor() {
+  if (!sessaoAtual || !sessaoAtual.user.id) return;
+  try {
+    const linhas = await lerTabelaReal([
+      "/rest/v1/favorites?select=target_kind,target_id,target_name,age_rating&user_id=eq." +
+        encodeURIComponent(sessaoAtual.user.id) + "&limit=200"]);
+    for (const l of linhas) {
+      const tipo = ["event","business","place"].includes(l.target_kind) ? l.target_kind : null;
+      const id = idRealSeguro(String(l.target_id || ""));
+      if (!tipo || !id || ehFavorito(tipo, id)) continue;
+      estado.favoritos.push({ tipo, id,
+        nome: textoLimpo(String(l.target_name || "Favorito"), 80) || "Favorito",
+        secao: tipo === "event" ? "roles" : tipo === "business" ? "estabelecimentos" : "turismo",
+        idade: idadeSegura(l.age_rating) });
+    }
+    estado.favoritos = estado.favoritos.slice(0, 200);
+    salvarEstado(estado);
+    /* Sobe os favoritos locais que ainda não estão no servidor. */
+    for (const f of estado.favoritos) await sincronizarFavoritoServidor(f, true);
+    desenharTudo();
+  } catch (e) { /* sem sincronizar agora; local continua */ }
 }
 function avisoFonte(id, texto) {
   const el = document.getElementById(id);
@@ -443,6 +523,7 @@ function desenharRoles() {
       <p class="meta">${escapar(r.horario)}</p>
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento", r.titulo)}
       ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Bora, Uruguaiana!", "roles")}
+      ${r.real ? botaoFavorito("event", r.id, r.titulo, "roles", r.idade) : ""}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("");
   document.getElementById("roles-vazio").hidden = visiveis.length > 0;
@@ -491,6 +572,7 @@ function desenharEstabelecimentos() {
             ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}" aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
           </div>
           ${botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Bora, Uruguaiana!", "estabelecimentos")}
+          ${botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade)}
           ${botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome)}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
         </article>`;
@@ -515,6 +597,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar", l.nome)}
       ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Bora, Uruguaiana!", secao)}
+      ${l.real ? botaoFavorito("place", l.id, l.nome, secao, l.idade) : ""}
       ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
   const vazio = vazioId ? document.getElementById(vazioId) : null;
@@ -522,6 +605,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
 }
 
 function desenharTudo() {
+  desenharFavoritos();
   desenharRoles();
   desenharEstabelecimentos();
   desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte", "turismo", "turismo-vazio");
@@ -569,6 +653,20 @@ if (botaoAbertos) botaoAbertos.addEventListener("click", () => {
 });
 
 document.addEventListener("click", evento => {
+  const botaoFav = evento.target.closest("[data-favoritar]");
+  if (botaoFav) {
+    const fav = { tipo: botaoFav.dataset.favoritar, id: botaoFav.dataset.favoritoId,
+      nome: botaoFav.dataset.favoritoNome, secao: botaoFav.dataset.favoritoSecao,
+      idade: idadeSegura(botaoFav.dataset.favoritoIdade) };
+    const jaEra = ehFavorito(fav.tipo, fav.id);
+    estado.favoritos = jaEra
+      ? estado.favoritos.filter(f => !(f.tipo === fav.tipo && f.id === fav.id))
+      : estado.favoritos.concat([fav]).slice(0, 200);
+    salvarEstado(estado);
+    desenharTudo();
+    sincronizarFavoritoServidor(fav, !jaEra);
+    return;
+  }
   const botaoCompartilharEl = evento.target.closest("[data-compartilhar]");
   if (botaoCompartilharEl) { compartilhar(botaoCompartilharEl); return; }
   const botao = evento.target.closest("[data-marcar]");
@@ -725,7 +823,8 @@ async function baixarMeusDados() {
       ciencia_do_responsavel: copiaLocal.responsavel,
       formulario_local: copiaLocal.conta,
       marcas_em_exemplos: copiaLocal.marcas,
-      anuncios_de_exemplo: copiaLocal.anuncios
+      anuncios_de_exemplo: copiaLocal.anuncios,
+      favoritos: copiaLocal.favoritos
     },
     conta_google: sessaoAtual && sessaoAtual.user
       ? { nome: sessaoAtual.user.nome, email: sessaoAtual.user.email }
@@ -1462,6 +1561,7 @@ async function carregarDadosReais() {
   desenharTudo();
 }
 async function carregarMinhasMarcasReais() {
+  carregarFavoritosServidor();
   marcasReais = {};
   if (!sessaoAtual || !sessaoAtual.user.id) return;
   const meuId = encodeURIComponent(sessaoAtual.user.id);

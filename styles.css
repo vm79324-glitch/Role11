@@ -151,3 +151,6 @@ input,select,textarea{min-height:2.75rem}
   .topo{padding-top:4.2rem}
   .conta-topo{top:.8rem;right:.8rem;max-width:9.5rem;padding:.55rem .85rem}
 }
+
+.botao-favorito{flex:0 1 auto !important;color:#92400e !important;border-color:#d97706 !important;font-size:.9rem;padding:.45rem .9rem !important}
+.botao-favorito.favorito-ativo{background:#fef3c7 !important}
