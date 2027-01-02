@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /Role11/
-
-Sitemap: https://vm79324-glitch.github.io/Role11/sitemap.xml
