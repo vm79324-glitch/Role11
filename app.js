@@ -398,8 +398,42 @@ function combinaBusca(...campos) {
   const texto = normalizarBusca(campos.join(" "));
   return termoBusca.split(" ").every(palavra => texto.includes(palavra));
 }
-function botaoCompartilhar(titulo, texto, secao) {
-  return `<div class="acoes"><button type="button" class="botao-compartilhar" data-compartilhar data-compartilhar-titulo="${escapar(titulo)}" data-compartilhar-texto="${escapar(texto)}" data-compartilhar-secao="${escapar(secao)}" aria-label="Compartilhar ${escapar(titulo)}">Compartilhar</button></div>`;
+function botaoCompartilhar(titulo, texto, secao, statTipo, statId) {
+  const stat = statTipo && statId
+    ? ` data-stat-tipo="${escapar(statTipo)}" data-stat-id="${escapar(statId)}" data-stat-acao="share"` : "";
+  return `<div class="acoes"><button type="button" class="botao-compartilhar" data-compartilhar${stat} data-compartilhar-titulo="${escapar(titulo)}" data-compartilhar-texto="${escapar(texto)}" data-compartilhar-secao="${escapar(secao)}" aria-label="Compartilhar ${escapar(titulo)}">Compartilhar</button></div>`;
+}
+/* Estatísticas anônimas: só número agregado por dia no servidor.
+   Sem usuário, sem localização, sem aparelho. Deduplica nesta sessão
+   para redesenhar a tela não inflar a contagem. */
+const statsSessao = new Set();
+function registrarEstatistica(tipo, id, metrica) {
+  if (!tipo || !id || !metrica) return;
+  const chave = tipo + "|" + id + "|" + metrica;
+  if (statsSessao.has(chave)) return;
+  statsSessao.add(chave);
+  try {
+    chamarBackend("/rest/v1/rpc/record_card_stat", {
+      metodo: "POST", autenticado: !!sessaoAtual,
+      corpo: { p_target_kind: tipo, p_target_id: String(id), p_metric: metrica }
+    }).catch(() => {});
+  } catch (e) { /* estatística nunca quebra o uso */ }
+}
+let observadorCards = null;
+function observarCardsEstatistica() {
+  if (!("IntersectionObserver" in window)) return;
+  if (!observadorCards) {
+    observadorCards = new IntersectionObserver(entradas => {
+      entradas.forEach(en => {
+        if (!en.isIntersecting) return;
+        registrarEstatistica(en.target.dataset.statTipo,
+          en.target.dataset.statId, "view");
+        observadorCards.unobserve(en.target);
+      });
+    }, { threshold: 0.4 });
+  }
+  document.querySelectorAll("[data-stat-card]").forEach(el =>
+    observadorCards.observe(el));
 }
 /* "Perto de mim": localização só após toque, só na memória da página.
    Nunca é enviada nem guardada no servidor, não vira histórico e some
@@ -930,7 +964,7 @@ function desenharEstabelecimentos() {
         const foto = blocoFoto("business", e.id, e.nome, e.foto, e.fotoCredito) ||
           `<div class="foto foto-fachada" role="img" aria-label="Foto da fachada de ${escapar(e.nome)} em breve"><span class="foto-iniciais">${escapar(iniciais(e.nome))}</span><span>Foto da fachada em breve</span></div>`;
         return `
-        <article class="cartao">
+        <article class="cartao"${e.visivel ? ` data-stat-card data-stat-tipo="business" data-stat-id="${escapar(e.id)}"` : ""}>
           ${foto}
           <h4>${escapar(e.nome)} ${seloIdade(e.idade)}${e.visivel ? "" : ' <span class="etiqueta">Oculto — aguardando contrato</span>'}</h4>
           ${e.categoria ? `<p class="meta">${escapar(e.categoria)}</p>` : ""}
@@ -939,10 +973,10 @@ function desenharEstabelecimentos() {
           ${textoDistancia(e)}
           <p class="meta">🕐 ${escapar(e.horario)}${aberto ? ` · <strong class="${aberto.startsWith("Aberto") ? "aberto" : "fechado"}">${escapar(aberto)}</strong>` : ""}</p>
           <div class="acoes">
-            ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer" aria-label="Ver ${escapar(e.nome)} no Google Maps (abre em nova guia)">Ver no Google Maps</a>` : ""}
-            ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}" aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
+            ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer"${e.visivel ? ` data-stat-tipo="business" data-stat-id="${escapar(e.id)}" data-stat-acao="route"` : ""} aria-label="Ver ${escapar(e.nome)} no Google Maps (abre em nova guia)">Ver no Google Maps</a>` : ""}
+            ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}"${e.visivel ? ` data-stat-tipo="business" data-stat-id="${escapar(e.id)}" data-stat-acao="call"` : ""} aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
           </div>
-          ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Conecta Uruguaiana", "estabelecimentos") : ""}
+          ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Conecta Uruguaiana", "estabelecimentos", "business", e.id) : ""}
           ${e.visivel ? blocoAvaliacao("business", e.id, e.nome) : ""}
           ${e.visivel ? botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade) : ""}
           ${(e.visivel || souAdmin) && /^[0-9a-f-]{36}$/i.test(e.id || "") ? botaoEnviarFoto("business", e.id, e.nome) : ""}
@@ -988,14 +1022,14 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
   const lugares = ordenarPerto((reais || lugaresExemplo.map(l => ({ ...l, coord: coordLocal(l.nome) })))
     .filter(l => podeVerIdade(l.idade) && combinaBusca(l.nome, l.detalhe, l.local)));
   document.getElementById(elementoId).innerHTML = lugares.map(l => `
-    <article class="cartao">
+    <article class="cartao"${l.real ? ` data-stat-card data-stat-tipo="place" data-stat-id="${escapar(l.id)}"` : ""}>
       ${l.real && blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) ? blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) : `<div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>`}
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
       ${textoDistancia(l)}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar", l.nome)}
-      ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Conecta Uruguaiana", secao)}
+      ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Conecta Uruguaiana", secao, l.real ? "place" : "", l.real ? l.id : "")}
       ${l.real ? blocoAvaliacao("place", l.id, l.nome) : ""}
       ${l.real ? botaoFavorito("place", l.id, l.nome, secao, l.idade) : ""}
       ${l.real ? botaoEnviarFoto("place", l.id, l.nome) : ""}
@@ -1289,6 +1323,7 @@ function centrarMapaNaMinhaLocalizacao() {
 })();
 
 function desenharTudo() {
+  setTimeout(observarCardsEstatistica, 0);
   desenharDestaques();
   desenharLembretes();
   desenharAgenda();
@@ -1341,6 +1376,9 @@ if (botaoAbertos) botaoAbertos.addEventListener("click", () => {
 });
 
 document.addEventListener("click", evento => {
+  const statEl = evento.target.closest("[data-stat-acao]");
+  if (statEl) registrarEstatistica(statEl.dataset.statTipo,
+    statEl.dataset.statId, statEl.dataset.statAcao);
   const botaoFav = evento.target.closest("[data-favoritar]");
   if (botaoFav) {
     const fav = { tipo: botaoFav.dataset.favoritar, id: botaoFav.dataset.favoritoId,
@@ -2212,6 +2250,20 @@ const SECOES_ADMIN = [
       `<div class="acoes">${botaoAdmin("candidato-aprovar", c.id, "Aprovar e publicar")}` +
       `${botaoAdmin("candidato-recusar", c.id, "Recusar")}</div></article>`
     ).join("") },
+  { id: "admin-estatisticas", nome: "estatísticas", rpc: "admin_card_stats",
+    vazio: "Sem estatísticas ainda. Elas começam quando as pessoas virem os cards.",
+    desenhar: linhas => linhas.slice(0, 40).map(l =>
+      itemAdmin(l.name || "Local",
+        [(l.target_kind === "business" ? "Empresa" : "Lugar") +
+          (l.public_visible ? "" : " · oculto"),
+         "👁 " + Number(l.views || 0) + " visualizações (30 dias)",
+         "📞 " + Number(l.calls || 0) + " ligações",
+         "🧭 " + Number(l.routes || 0) + " rotas",
+         "↗ " + Number(l.shares || 0) + " compartilhamentos",
+         "★ " + Number(l.favorites || 0) + " favoritos",
+         Number(l.reviews || 0) + " avaliações" +
+           (l.rating ? " · nota " + l.rating : "")].join(" · "), "")
+    ).join("") },
   { id: "admin-conteudo", nome: "conteúdo",
     caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
     vazio: "Nenhum encontro ou evento no servidor ainda.",
@@ -2699,6 +2751,29 @@ async function sincronizarFaixaNoPerfil() {
 /* Interesse de empresa: sem cobrança, sem publicar. Só administrador vê. */
 const ROTULOS_PLANO_INTERESSE = { presenca: "Presença", essencial: "Essencial",
   plus: "Plus", destaque: "Destaque", ainda_nao_sei: "Ainda não sei" };
+async function carregarMinhasEstatisticas() {
+  const caixa = document.getElementById("minhas-estatisticas");
+  if (!caixa) return;
+  if (!sessaoAtual) { caixa.innerHTML = ""; return; }
+  try {
+    await renovarSessaoSePreciso();
+    const lista = await chamarBackend("/rest/v1/rpc/my_business_stats",
+      { metodo: "POST", autenticado: true, corpo: { p_days: 30 } });
+    if (!Array.isArray(lista) || !lista.length) { caixa.innerHTML = ""; return; }
+    caixa.innerHTML = "<h4>Estatísticas da minha empresa</h4>" +
+      "<p class=\"meta\">Só números dos últimos 30 dias. Nenhuma pessoa é identificada.</p>" +
+      lista.map(l =>
+      `<article class="cartao"><h4>${escapar(l.name || "Empresa")}</h4>` +
+      `<p class="meta">${escapar(["👁 " + Number(l.views || 0) + " visualizações",
+        "📞 " + Number(l.calls || 0) + " ligações",
+        "🧭 " + Number(l.routes || 0) + " rotas",
+        "↗ " + Number(l.shares || 0) + " compartilhamentos",
+        "★ " + Number(l.favorites || 0) + " favoritos",
+        Number(l.reviews || 0) + " avaliações" +
+          (l.rating ? " · nota " + l.rating : "")].join(" · "))}</p></article>`
+    ).join("");
+  } catch (e) { caixa.innerHTML = ""; }
+}
 async function carregarMeusInteresses() {
   const caixa = document.getElementById("meus-interesses");
   if (!caixa) return;
@@ -2857,6 +2932,7 @@ async function prepararConta() {
     sincronizarFaixaNoPerfil();
     carregarMinhasMarcasReais();
     carregarMeusInteresses();
+    carregarMinhasEstatisticas();
     carregarDadosReais();
     /* Administrador: quem decide é o servidor. */
     try {
