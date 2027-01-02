@@ -503,3 +503,28 @@ html[data-tema="escuro"] .admin-filtros button{background:#1a2948;color:var(--su
 html[data-tema="escuro"] .admin-filtros button.ativo{background:var(--ambar);color:#172033}
 html[data-tema="escuro"] #admin .acoes button.admin-aprovar{background:#14532d;border-color:#4ade80;color:#dcfce7}
 html[data-tema="escuro"] #admin .acoes button.admin-recusar{background:#1a2948;border-color:#fb7185;color:#fecdd3}
+
+/* Para empresas (2027-01-02): planos do catálogo, cobrança ainda inativa. */
+.plano-lancamento{border:2px solid var(--ambar);text-align:center}
+.plano-lancamento h3{font-size:1.25rem}
+.plano-lancamento p{margin:.2rem 0;color:var(--suave)}
+.planos-grade{align-items:stretch}
+.plano{display:flex;flex-direction:column;border-top:4px solid var(--teal)}
+.plano-essencial{border-top-color:var(--azul)}
+.plano-plus{border:2px solid var(--ambar);border-top:4px solid var(--ambar)}
+.plano-destaque{border-top-color:var(--rosa)}
+.plano-selo{align-self:flex-start;margin:0 0 .5rem;padding:.2rem .65rem;border-radius:999px;
+  background:var(--ambar);color:#172033;font-size:.8rem;font-weight:800}
+.plano-preco{margin:.15rem 0;font-size:1.9rem;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
+.plano-preco span{font-size:.95rem;font-weight:700;color:var(--suave)}
+.plano-beneficios{margin:.6rem 0 1rem;padding-left:1.25rem;display:grid;gap:.35rem;line-height:1.45}
+.plano .acoes{margin-top:auto}
+.plano .acoes .botao-link{flex:1;text-align:center}
+.plano-encontro{margin-top:1rem;border-top:4px solid var(--verde)}
+.plano-encontro .acoes .botao-link{flex:1;text-align:center}
+.plano-aviso{border:1px dashed var(--borda);border-radius:.8rem;padding:.8rem;background:var(--cartao)}
+.plano-contato .botao-link{flex:1;text-align:center}
+@media (max-width:480px){
+  .planos-grade{grid-template-columns:1fr}
+  .plano-preco{font-size:1.7rem}
+}
