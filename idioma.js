@@ -45,12 +45,11 @@
     "Sem spam: no máximo um aviso por dia. No iPhone, adicione à tela inicial.":
       "Sin spam: máximo un aviso por día. En iPhone, agregala a la pantalla de inicio.",
     "Sobre o aplicativo": "Sobre la aplicación",
-    "Encontros, empresas e turismo em Uruguaiana/RS, por":
+    "Encontros, empresas e turismo em Uruguaiana/RS, de":
       "Encuentros, empresas y turismo en Uruguaiana/RS, de",
     "dia": "día",
+    "e de": "y de",
     "noite": "noche",
-    "e": "y",
-    "madrugada": "madrugada",
     ". Sem chat em grupo.": ". Sin chat grupal.",
     "Esporte": "Deporte",
     "Jovens": "Jóvenes",
@@ -555,7 +554,43 @@
       "Ingresá con Google en Cuenta para marcar presencia.",
     "Enviar foto é somente para maiores de 18 anos.":
       "Enviar foto es solo para mayores de 18 años.",
-    "Evento sem título": "Evento sin título"
+    "Evento sem título": "Evento sin título",
+    "Lugares do mapa em lista": "Lugares del mapa en lista",
+    "Mesmos lugares dos pinos, em texto. Toque em um nome para ver o resumo e a rota.":
+      "Los mismos lugares de los pines, en texto. Tocá un nombre para ver el resumen y la ruta.",
+    "Alimentação": "Alimentación",
+    "Comércio": "Comercio",
+    "Serviços": "Servicios",
+    "Beleza e saúde": "Belleza y salud",
+    "Bar e noite (18+)": "Bar y noche (18+)",
+    "Cultura e lazer": "Cultura y ocio",
+    "Outro": "Otro",
+    "Essencial — R$ 19,90/mês": "Esencial — R$ 19,90/mes",
+    "Plus — R$ 39,90/mês": "Plus — R$ 39,90/mes",
+    "Destaque — R$ 79,90/mês": "Destacado — R$ 79,90/mes",
+    "Fontes oficiais conferidas em 02/01/2027:":
+      "Fuentes oficiales verificadas el 02/01/2027:",
+    "Prefeitura — Serviços": "Municipalidad — Servicios",
+    "Horários e rotas": "Horarios y recorridos",
+    "Decreto da tarifa": "Decreto de la tarifa",
+    "Turismo — aeroporto e rodoviária": "Turismo — aeropuerto y terminal",
+    "Turismo — táxis": "Turismo — taxis",
+    "Prefeitura — ESF, UPA e Pronto Socorro": "Municipalidad — ESF, UPA y Emergencias",
+    "Prefeitura — Postos de saúde": "Municipalidad — Centros de salud",
+    "Turismo — Saúde": "Turismo — Salud",
+    "Ministério da Saúde — SAMU 192": "Ministerio de Salud — SAMU 192",
+    "Ex.: Padaria Central": "Ej.: Panadería Central",
+    "Seu nome": "Tu nombre",
+    "Ex.: Centro": "Ej.: Centro",
+    "Ex.: seg a sáb, 8h às 18h": "Ej.: lun a sáb, 8 a 18 h",
+    "Ex.: foto enviada pelo estabelecimento": "Ej.: foto enviada por el establecimiento",
+    "1 estrela": "1 estrella",
+    "2 estrelas": "2 estrellas",
+    "3 estrelas": "3 estrellas",
+    "4 estrelas": "4 estrellas",
+    "5 estrelas": "5 estrellas",
+    "Ver a Ponte Internacional no mapa do aplicativo":
+      "Ver el Puente Internacional en el mapa de la aplicación"
   };
 
   /* Trechos dinâmicos com nome/número no meio: traduz só o trecho da
@@ -577,6 +612,7 @@
     [/^Denunciar (.+)$/, "Denunciar $1"],
     [/^Enviar foto de (.+)$/, "Enviar foto de $1"],
     [/^Ligar para (.+)$/, "Llamar a $1"],
+    [/^Traçar rota até (.+)$/, "Trazar ruta hasta $1"],
     [/^Foto de (.+)$/, "Foto de $1"],
     [/^Foto da fachada de (.+) em breve$/, "Foto de la fachada de $1 muy pronto"],
     [/^Foto de (.+) em breve$/, "Foto de $1 muy pronto"],
@@ -602,6 +638,7 @@
     [/^Evaluar (.+)$/, "Avaliar $1"],
     [/^Compartir (.+)$/, "Compartilhar $1"],
     [/^Llamar a (.+)$/, "Ligar para $1"],
+    [/^Trazar ruta hasta (.+)$/, "Traçar rota até $1"],
     [/^Cotización de (.+)$/, "Cotação de $1"],
     [/^Sensación (.+)$/, "Sensação $1"],
     [/^Mínima (.+) · Máxima (.+)$/, "Mínima $1 · Máxima $2"],

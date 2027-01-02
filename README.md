@@ -11,7 +11,7 @@
 - **Anunciar** um encontro ou evento por R$ 5; empresas têm mensalidade com desconto.
 - **Conta** de pessoa física ou empresa.
 
-Tudo organizado por dia, noite e madrugada, com visual jovem e fácil de usar no celular, sem chat em grupo.
+Tudo organizado durante o dia, à noite e de madrugada, com visual jovem e fácil de usar no celular, sem chat em grupo.
 
 ## Estado do projeto
 

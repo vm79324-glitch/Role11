@@ -1173,7 +1173,7 @@ function desenharEstabelecimentos() {
         <span class="etiqueta">Exemplo</span>
         <h4>Sua empresa no aplicativo</h4>
         <p class="meta">Seja encontrado por quem procura onde ir na cidade: nome, endereço, telefone e horário sempre atualizados.</p>
-        <p class="meta">✓ Destaque por dia, noite ou madrugada · ✓ Botão para ligar · ✓ Rota no mapa</p>
+        <p class="meta">✓ Destaque de dia, à noite ou de madrugada · ✓ Botão para ligar · ✓ Rota no mapa</p>
         <div class="acoes"><a class="botao-link" href="#contato">Quero anunciar</a></div>
       </article>
       <article class="cartao">
