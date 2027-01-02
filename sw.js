@@ -1,7 +1,7 @@
 "use strict";
 /* Service worker: guarda só a casca do próprio aplicativo para abrir
    offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
-const CACHE = "bora-uruguaiana-v20";
+const CACHE = "bora-uruguaiana-v21";
 const ARQUIVOS = ["./", "index.html", "privacidade.html", "termos.html", "styles.css", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 
@@ -34,13 +34,15 @@ self.addEventListener("fetch", evento => {
     return;
   }
   if (!CAMINHOS.has(url.pathname)) return;
+  /* Mostra a cópia guardada na hora e atualiza em segundo plano. */
   evento.respondWith(
-    caches.match(evento.request).then(resposta => resposta || fetch(evento.request).then(rede => {
-      if (rede.ok && rede.type === "basic") {
-        const copia = rede.clone();
-        caches.open(CACHE).then(cache => cache.put(evento.request, copia));
-      }
-      return rede;
-    }))
+    caches.open(CACHE).then(async cache => {
+      const guardada = await cache.match(evento.request);
+      const rede = fetch(evento.request).then(resposta => {
+        if (resposta.ok && resposta.type === "basic") cache.put(evento.request, resposta.clone());
+        return resposta;
+      });
+      return guardada || rede;
+    })
   );
 });

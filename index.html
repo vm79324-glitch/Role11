@@ -15,9 +15,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://obzwcqaqhpinawgcojpb.supabase.co" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <header class="topo">
   <p class="marca">Bora, Uruguaiana!</p>
   <h1>Uruguaiana</h1>
@@ -29,7 +31,7 @@
   </nav>
 </header>
 
-<main>
+<main id="conteudo" tabindex="-1">
   <section id="sobre" aria-labelledby="titulo-sobre">
     <h2 id="titulo-sobre">Sobre o aplicativo</h2>
     <p>Encontros, estabelecimentos e pontos turísticos de Uruguaiana/RS, por <strong>dia</strong>, <strong>noite</strong> e <strong>madrugada</strong>. Sem chat em grupo.</p>
@@ -62,7 +64,7 @@
   <section id="buscar" aria-labelledby="titulo-buscar">
     <h2 id="titulo-buscar">Buscar na cidade</h2>
     <p>Busque encontros, estabelecimentos e pontos turísticos. Sem acento também funciona.</p>
-    <label> O que você procura?
+    <label for="campo-busca">O que você procura?
       <input type="search" id="campo-busca" placeholder="Ex.: café, praça, padaria, rimas…" autocomplete="off" maxlength="60">
     </label>
     <div class="acoes">
@@ -70,30 +72,32 @@
     </div>
     <p id="busca-msg" class="aviso" role="status"></p>
     <p id="compartilhar-msg" class="aviso" role="status"></p>
+    <p id="dados-msg" class="aviso" role="status">Carregando conteúdo…</p>
+    <div class="acoes"><button type="button" id="tentar-novamente" class="botao-secundario" hidden>Tentar novamente</button></div>
   </section>
 
   <section id="roles" aria-labelledby="titulo-roles">
     <h2 id="titulo-roles">Encontros e eventos</h2>
     <div class="filtros" role="group" aria-label="Filtrar por período">
-      <button type="button" class="filtro-periodo ativo" data-periodo="todos">Todos</button>
-      <button type="button" class="filtro-periodo" data-periodo="dia">Dia</button>
-      <button type="button" class="filtro-periodo" data-periodo="noite">Noite</button>
-      <button type="button" class="filtro-periodo" data-periodo="madrugada">Madrugada</button>
+      <button type="button" class="filtro-periodo ativo" aria-pressed="true" data-periodo="todos">Todos</button>
+      <button type="button" class="filtro-periodo" aria-pressed="false" data-periodo="dia">Dia</button>
+      <button type="button" class="filtro-periodo" aria-pressed="false" data-periodo="noite">Noite</button>
+      <button type="button" class="filtro-periodo" aria-pressed="false" data-periodo="madrugada">Madrugada</button>
     </div>
     <div class="filtros" role="group" aria-label="Filtrar por tipo">
-      <button type="button" class="filtro-tipo ativo" data-tipo="todos">Todos os tipos</button>
-      <button type="button" class="filtro-tipo" data-tipo="esporte">Esporte</button>
-      <button type="button" class="filtro-tipo" data-tipo="jovens">Jovens</button>
-      <button type="button" class="filtro-tipo" data-tipo="rimas">Rimas e música</button>
-      <button type="button" class="filtro-tipo" data-tipo="cursos">Estudo e trabalho</button>
-      <button type="button" class="filtro-tipo" data-tipo="cultura">Cultura</button>
-      <button type="button" class="filtro-tipo" data-tipo="natureza">Natureza</button>
-      <button type="button" class="filtro-tipo" data-tipo="noite">Comida e noite</button>
+      <button type="button" class="filtro-tipo ativo" aria-pressed="true" data-tipo="todos">Todos os tipos</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="esporte">Esporte</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="jovens">Jovens</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="rimas">Rimas e música</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="cursos">Estudo e trabalho</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="cultura">Cultura</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="natureza">Natureza</button>
+      <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="noite">Comida e noite</button>
     </div>
     <p class="aviso">Classificação: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong> ou <strong>18+</strong>. Sem faixa declarada, 16+ e 18+ ficam ocultos.</p>
-    <div id="lista-roles"></div>
+    <div id="lista-roles" aria-live="polite" aria-busy="true"></div>
     <p id="roles-fonte" class="aviso" role="status"></p>
-    <p id="roles-vazio" class="aviso" hidden>Nenhum encontro neste filtro.</p>
+    <p id="roles-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum encontro neste filtro.</p>
   </section>
 
   <section id="estabelecimentos" aria-labelledby="titulo-estabelecimentos">
@@ -103,25 +107,25 @@
       <button type="button" id="filtro-abertos" aria-pressed="false">Só abertos agora</button>
     </div>
     <h3 class="periodo periodo-dia" id="estab-titulo-dia">Durante o dia</h3>
-    <div id="estab-dia" class="grade"></div>
+    <div id="estab-dia" aria-live="polite" aria-busy="true" class="grade"></div>
     <h3 class="periodo periodo-noite" id="estab-titulo-noite">À noite</h3>
-    <div id="estab-noite" class="grade"></div>
+    <div id="estab-noite" aria-live="polite" aria-busy="true" class="grade"></div>
     <h3 class="periodo periodo-madrugada" id="estab-titulo-madrugada">De madrugada</h3>
-    <div id="estab-madrugada" class="grade"></div>
-    <p id="estab-vazio" class="aviso" hidden>Nenhum estabelecimento neste filtro.</p>
+    <div id="estab-madrugada" aria-live="polite" aria-busy="true" class="grade"></div>
+    <p id="estab-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum estabelecimento neste filtro.</p>
   </section>
 
   <section id="turismo" aria-labelledby="titulo-turismo">
     <h2 id="titulo-turismo">Pontos turísticos</h2>
     <p id="turismo-fonte" class="aviso" role="status"></p>
-    <div id="lista-turismo" class="grade"></div>
-    <p id="turismo-vazio" class="aviso" hidden>Nenhum ponto turístico nesta busca.</p>
+    <div id="lista-turismo" aria-live="polite" aria-busy="true" class="grade"></div>
+    <p id="turismo-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum ponto turístico nesta busca.</p>
   </section>
 
   <section id="arredores" aria-labelledby="titulo-arredores">
     <h2 id="titulo-arredores">Arredores</h2>
-    <div id="lista-arredores" class="grade"></div>
-    <p id="arredores-vazio" class="aviso" hidden>Nenhum lugar dos arredores nesta busca.</p>
+    <div id="lista-arredores" aria-live="polite" aria-busy="true" class="grade"></div>
+    <p id="arredores-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum lugar dos arredores nesta busca.</p>
   </section>
 
   <section id="mapa" aria-labelledby="titulo-mapa">
@@ -180,8 +184,8 @@
     <h2 id="titulo-conta">Conta</h2>
     <p>Você é pessoa física ou empresa?</p>
     <div class="filtros" role="group" aria-label="Tipo de conta">
-      <button type="button" class="filtro-conta ativo" data-conta="pf">Pessoa física</button>
-      <button type="button" class="filtro-conta" data-conta="empresa">Empresa</button>
+      <button type="button" class="filtro-conta ativo" aria-pressed="true" data-conta="pf">Pessoa física</button>
+      <button type="button" class="filtro-conta" aria-pressed="false" data-conta="empresa">Empresa</button>
     </div>
     <fieldset class="idade-campo">
       <legend>Sua faixa etária (obrigatório)</legend>
@@ -285,10 +289,10 @@
   </section>
 </main>
 
-<dialog id="dialogo-denuncia" aria-labelledby="titulo-denuncia">
+<dialog id="dialogo-denuncia" aria-labelledby="titulo-denuncia" aria-describedby="denuncia-descricao">
   <h2 id="titulo-denuncia">Denunciar</h2>
   <p id="denuncia-alvo" class="meta"></p>
-  <p class="aviso">A denúncia vai apenas à administração, sem seu nome para a pessoa denunciada. Não informe dados pessoais. Risco imediato: <strong>190</strong> ou <strong>Disque 100</strong>. Menor de 18 anos: prioridade máxima.</p>
+  <p id="denuncia-descricao" class="aviso">A denúncia vai apenas à administração, sem seu nome para a pessoa denunciada. Não informe dados pessoais. Risco imediato: <strong>190</strong> ou <strong>Disque 100</strong>. Menor de 18 anos: prioridade máxima.</p>
   <form id="form-denuncia" autocomplete="off">
     <label>Motivo
       <select name="motivo" required>
@@ -311,9 +315,9 @@
   </form>
 </dialog>
 
-<dialog id="dialogo-apagar-conta" aria-labelledby="titulo-apagar-conta">
+<dialog id="dialogo-apagar-conta" aria-labelledby="titulo-apagar-conta" aria-describedby="apagar-conta-descricao">
   <h2 id="titulo-apagar-conta">Apagar minha conta</h2>
-  <p class="aviso"><strong>Isso não tem volta.</strong> Serão apagados perfil, marcações, favoritos, avaliações, empresas, anúncios e a conta no aplicativo. Denúncias ficam sem seu nome, por segurança. Sua conta Google não é apagada.</p>
+  <p id="apagar-conta-descricao" class="aviso"><strong>Isso não tem volta.</strong> Serão apagados perfil, marcações, favoritos, avaliações, empresas, anúncios e a conta no aplicativo. Denúncias ficam sem seu nome, por segurança. Sua conta Google não é apagada.</p>
   <form id="form-apagar-conta" autocomplete="off">
     <label>Para confirmar, digite <strong>APAGAR</strong>
       <input name="confirmacao" maxlength="10" autocapitalize="characters" placeholder="APAGAR">
@@ -334,7 +338,7 @@
   </nav>
 </footer>
 
-<script src="backend-config.js"></script>
-<script src="app.js"></script>
+<script src="backend-config.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

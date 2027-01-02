@@ -295,7 +295,7 @@ let marcasReais = {}; /* "evento:<id>"/"lugar:<id>" -> "vou"|"interesse" (logado
 function idRealSeguro(valor) {
   return typeof valor === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(valor) ? valor : null;
 }
-function botoes(id, vao, interesse, real, alvo) {
+function botoes(id, vao, interesse, real, alvo, nome = "") {
   const chave = real ? alvo + ":" + id : id;
   const marca = real ? marcasReais[chave] : estado.marcas[id];
   /* Contagem real já inclui a marca de quem está logado (vem do servidor);
@@ -304,8 +304,8 @@ function botoes(id, vao, interesse, real, alvo) {
   const totalInteresse = real ? interesse : interesse + (marca === "interesse" ? 1 : 0);
   const attrs = real ? ` data-real="1" data-alvo="${escapar(alvo)}"` : "";
   return `<div class="acoes">
-      <button type="button" data-marcar="vou" data-id="${escapar(id)}"${attrs} aria-pressed="${marca === "vou"}" class="${marca === "vou" ? "marcado-vou" : ""}">Vou ir</button>
-      <button type="button" data-marcar="interesse" data-id="${escapar(id)}"${attrs} aria-pressed="${marca === "interesse"}" class="${marca === "interesse" ? "marcado-interesse" : ""}">Tenho interesse</button>
+      <button type="button" data-marcar="vou" data-id="${escapar(id)}"${attrs} aria-pressed="${marca === "vou"}" aria-label="Vou ir${nome ? " — " + escapar(nome) : ""}" class="${marca === "vou" ? "marcado-vou" : ""}">Vou ir</button>
+      <button type="button" data-marcar="interesse" data-id="${escapar(id)}"${attrs} aria-pressed="${marca === "interesse"}" aria-label="Tenho interesse${nome ? " — " + escapar(nome) : ""}" class="${marca === "interesse" ? "marcado-interesse" : ""}">Tenho interesse</button>
     </div>
     <p class="contagem">${totalVao} pessoas irão · ${totalInteresse} têm interesse <span>(${real ? "contagem real" : "exemplo"})</span></p>`;
 }
@@ -328,7 +328,7 @@ function slugDenuncia(nome) {
 }
 function botaoDenuncia(tipo, id, nome) {
   if (!idRealSeguro(String(id || ""))) return "";
-  return `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="${escapar(tipo)}" data-denuncia-id="${escapar(id)}" data-denuncia-nome="${escapar(nome)}">Denunciar</button></div>`;
+  return `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="${escapar(tipo)}" data-denuncia-id="${escapar(id)}" data-denuncia-nome="${escapar(nome)}" aria-label="Denunciar ${escapar(nome)}">Denunciar</button></div>`;
 }
 function avisoFonte(id, texto) {
   const el = document.getElementById(id);
@@ -352,7 +352,7 @@ function combinaBusca(...campos) {
   return termoBusca.split(" ").every(palavra => texto.includes(palavra));
 }
 function botaoCompartilhar(titulo, texto, secao) {
-  return `<div class="acoes"><button type="button" class="botao-compartilhar" data-compartilhar data-compartilhar-titulo="${escapar(titulo)}" data-compartilhar-texto="${escapar(texto)}" data-compartilhar-secao="${escapar(secao)}">Compartilhar</button></div>`;
+  return `<div class="acoes"><button type="button" class="botao-compartilhar" data-compartilhar data-compartilhar-titulo="${escapar(titulo)}" data-compartilhar-texto="${escapar(texto)}" data-compartilhar-secao="${escapar(secao)}" aria-label="Compartilhar ${escapar(titulo)}">Compartilhar</button></div>`;
 }
 async function compartilhar(botao) {
   const titulo = botao.dataset.compartilharTitulo || "Bora, Uruguaiana!";
@@ -378,6 +378,13 @@ async function compartilhar(botao) {
   }
 }
 
+function sincronizarFiltros(seletor, ativo) {
+  document.querySelectorAll(seletor).forEach(b => {
+    const ligado = b === ativo;
+    b.classList.toggle("ativo", ligado);
+    b.setAttribute("aria-pressed", String(ligado));
+  });
+}
 let filtroPeriodo = "todos";
 let filtroTipo = "todos";
 
@@ -399,7 +406,7 @@ function desenharRoles() {
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
-      ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento")}
+      ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento", r.titulo)}
       ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Bora, Uruguaiana!", "roles")}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("");
@@ -433,7 +440,7 @@ function desenharEstabelecimentos() {
       doPeriodo.map(e => {
         const aberto = estadoAberto(e);
         const foto = e.foto && /^https:\/\//.test(e.foto)
-          ? `<div class="foto foto-real"><img src="${escapar(e.foto)}" alt="Fachada de ${escapar(e.nome)}" loading="lazy"></div>` +
+          ? `<div class="foto foto-real"><img src="${escapar(e.foto)}" alt="Fachada de ${escapar(e.nome)}" loading="lazy" decoding="async" width="640" height="360"></div>` +
             (e.fotoCredito ? `<p class="meta foto-credito">Foto: ${escapar(e.fotoCredito)}</p>` : "")
           : `<div class="foto foto-fachada" role="img" aria-label="Foto da fachada de ${escapar(e.nome)} em breve"><span class="foto-iniciais">${escapar(iniciais(e.nome))}</span><span>Foto da fachada em breve</span></div>`;
         return `
@@ -445,8 +452,8 @@ function desenharEstabelecimentos() {
           ${e.endereco ? `<p class="meta">📍 ${escapar(e.endereco)}</p>` : ""}
           <p class="meta">🕐 ${escapar(e.horario)}${aberto ? ` · <strong class="${aberto.startsWith("Aberto") ? "aberto" : "fechado"}">${escapar(aberto)}</strong>` : ""}</p>
           <div class="acoes">
-            ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer">Ver no Google Maps</a>` : ""}
-            ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}">Ligar</a>` : ""}
+            ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer" aria-label="Ver ${escapar(e.nome)} no Google Maps (abre em nova guia)">Ver no Google Maps</a>` : ""}
+            ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}" aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
           </div>
           ${botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Bora, Uruguaiana!", "estabelecimentos")}
           ${botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome)}
@@ -471,7 +478,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
-      ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar")}
+      ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar", l.nome)}
       ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Bora, Uruguaiana!", secao)}
       ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
@@ -503,9 +510,13 @@ function desenharTudo() {
 
 /* Busca e filtro "só abertos agora": redesenham na hora, sem recarregar. */
 const campoBusca = document.getElementById("campo-busca");
+let buscaTimer = 0;
 if (campoBusca) campoBusca.addEventListener("input", () => {
-  termoBusca = normalizarBusca(campoBusca.value).slice(0, 60);
-  desenharTudo();
+  clearTimeout(buscaTimer);
+  buscaTimer = setTimeout(() => {
+    termoBusca = normalizarBusca(campoBusca.value).slice(0, 60);
+    desenharTudo();
+  }, 120);
 });
 const botaoLimparBusca = document.getElementById("limpar-busca");
 if (botaoLimparBusca) botaoLimparBusca.addEventListener("click", () => {
@@ -539,20 +550,20 @@ document.addEventListener("click", evento => {
   const fp = evento.target.closest(".filtro-periodo");
   if (fp) {
     filtroPeriodo = fp.dataset.periodo;
-    document.querySelectorAll(".filtro-periodo").forEach(b => b.classList.toggle("ativo", b === fp));
+    sincronizarFiltros(".filtro-periodo", fp);
     desenharRoles();
     return;
   }
   const ft = evento.target.closest(".filtro-tipo");
   if (ft) {
     filtroTipo = ft.dataset.tipo;
-    document.querySelectorAll(".filtro-tipo").forEach(b => b.classList.toggle("ativo", b === ft));
+    sincronizarFiltros(".filtro-tipo", ft);
     desenharRoles();
     return;
   }
   const fc = evento.target.closest(".filtro-conta");
   if (fc) {
-    document.querySelectorAll(".filtro-conta").forEach(b => b.classList.toggle("ativo", b === fc));
+    sincronizarFiltros(".filtro-conta", fc);
     const empresa = fc.dataset.conta === "empresa";
     document.getElementById("campos-empresa").hidden = !empresa;
     document.getElementById("rotulo-nome").firstChild.textContent =
@@ -604,8 +615,11 @@ document.getElementById("form-anuncio").addEventListener("submit", evento => {
   salvarEstado(estado);
   evento.target.reset();
   filtroPeriodo = "todos"; filtroTipo = "todos";
-  document.querySelectorAll(".filtro-periodo,.filtro-tipo").forEach(b =>
-    b.classList.toggle("ativo", b.dataset.periodo === "todos" || b.dataset.tipo === "todos"));
+  document.querySelectorAll(".filtro-periodo,.filtro-tipo").forEach(b => {
+    const ligado = b.dataset.periodo === "todos" || b.dataset.tipo === "todos";
+    b.classList.toggle("ativo", ligado);
+    b.setAttribute("aria-pressed", String(ligado));
+  });
   desenharRoles();
   msg.textContent = "Anúncio de exemplo publicado, sem cobrança.";
   document.getElementById("roles").scrollIntoView({ behavior: "smooth" });
@@ -1258,8 +1272,24 @@ function contagensPorId(linhas, campoId) {
   }
   return mapa;
 }
+let carregandoDados = false;
+let dadosComErro = false;
+function estadoCarregamento(carregando, mensagem, mostrarTentar) {
+  ["lista-roles", "estab-dia", "estab-noite", "estab-madrugada",
+   "lista-turismo", "lista-arredores"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute("aria-busy", String(carregando));
+  });
+  const msg = document.getElementById("dados-msg");
+  if (msg) msg.textContent = mensagem || "";
+  const tentar = document.getElementById("tentar-novamente");
+  if (tentar) { tentar.hidden = !mostrarTentar; tentar.disabled = carregando; }
+}
 async function carregarDadosReais() {
-  if (!BACKEND) return;
+  if (!BACKEND) { estadoCarregamento(false, "", false); return; }
+  if (carregandoDados) return;
+  carregandoDados = true;
+  estadoCarregamento(true, "Carregando conteúdo…", dadosComErro);
   const [eventos, empresas, lugares, contEventos, contLugares] = await Promise.allSettled([
     lerTabelaReal([
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,date,time,status,age_rating,has_alcohol&status=eq.published&order=starts_at.asc.nullslast&limit=100",
@@ -1343,6 +1373,15 @@ async function carregarDadosReais() {
     dadosReais.turismo = convertidos.filter(l => !l.arredores);
     dadosReais.arredores = convertidos.filter(l => l.arredores);
   }
+  const principais = [eventos, empresas, lugares];
+  const falhas = principais.filter(r => r.status === "rejected").length;
+  dadosComErro = falhas > 0;
+  carregandoDados = false;
+  estadoCarregamento(false,
+    falhas === principais.length
+      ? "Sem conexão com o servidor. O conteúdo guardado continua visível."
+      : falhas ? "Parte do conteúdo não carregou. Tente novamente." : "",
+    dadosComErro);
   desenharTudo();
 }
 async function carregarMinhasMarcasReais() {
@@ -1600,6 +1639,9 @@ if (formDenuncia) {
   });
 }
 
+const botaoTentarNovamente = document.getElementById("tentar-novamente");
+if (botaoTentarNovamente) botaoTentarNovamente.addEventListener("click", carregarDadosReais);
+window.addEventListener("online", () => { if (dadosComErro) carregarDadosReais(); });
 prepararConta();
 desenharTudo();
 carregarDadosReais();
