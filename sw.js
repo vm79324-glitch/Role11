@@ -1,7 +1,7 @@
 "use strict";
 /* Service worker: guarda só a casca do próprio aplicativo para abrir
    offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
-const CACHE = "bora-uruguaiana-v31";
+const CACHE = "bora-uruguaiana-v32";
 const ARQUIVOS = ["./", "index.html", "privacidade.html", "termos.html", "styles.css", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 
@@ -45,4 +45,28 @@ self.addEventListener("fetch", evento => {
       return guardada || rede;
     })
   );
+});
+
+/* Web Push gratuito: só lembrete de encontro marcado pela pessoa. */
+self.addEventListener("push", evento => {
+  let dados = {};
+  try { dados = evento.data ? evento.data.json() : {}; } catch (e) { dados = {}; }
+  const titulo = dados.titulo || "Bora, Uruguaiana!";
+  evento.waitUntil(self.registration.showNotification(titulo, {
+    body: dados.corpo || "Você tem um encontro marcado.",
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    tag: dados.tag || "lembrete-encontro",
+    data: { url: dados.url || "./#roles" }
+  }));
+});
+self.addEventListener("notificationclick", evento => {
+  evento.notification.close();
+  const destino = (evento.notification.data && evento.notification.data.url) || "./#roles";
+  evento.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(lista => {
+    for (const cliente of lista) {
+      if ("focus" in cliente) { cliente.navigate(destino); return cliente.focus(); }
+    }
+    return clients.openWindow(destino);
+  }));
 });

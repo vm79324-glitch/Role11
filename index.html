@@ -76,6 +76,16 @@
 </header>
 
 <main id="conteudo" tabindex="-1">
+  <section id="boas-vindas-notificacoes" aria-labelledby="titulo-boas-vindas" hidden>
+    <h2 id="titulo-boas-vindas">Não perca seus encontros</h2>
+    <p>Ative as notificações e receba um lembrete gratuito dos encontros que você marcar, mesmo com o aplicativo fechado.</p>
+    <div class="acoes">
+      <button type="button" id="notificacoes-ativar" class="botao-principal">Ativar notificações</button>
+      <button type="button" id="notificacoes-agora-nao" class="botao-secundario">Agora não</button>
+    </div>
+    <p class="aviso">Sem spam: só encontros marcados por você, no máximo um aviso por dia. No iPhone, funciona com o aplicativo na tela inicial.</p>
+  </section>
+
   <section id="sobre" aria-labelledby="titulo-sobre">
     <h2 id="titulo-sobre">Sobre o aplicativo</h2>
     <p>Encontros, estabelecimentos e pontos turísticos de Uruguaiana/RS, por <strong>dia</strong>, <strong>noite</strong> e <strong>madrugada</strong>. Sem chat em grupo.</p>
@@ -132,7 +142,7 @@
     <label><input type="checkbox" id="lembretes-ativar"> Lembrar encontros que marquei</label>
     <p id="lembretes-msg" class="aviso" role="status"></p>
     <div id="lista-lembretes" class="grade" aria-live="polite"></div>
-    <p class="aviso">Gratuito e sem spam: o aviso aparece ao abrir o aplicativo. Notificação no aparelho só com sua permissão.</p>
+    <p class="aviso">Gratuito e sem spam: com login e permissão, o lembrete chega mesmo com o aplicativo fechado. No iPhone, adicione o aplicativo à tela inicial.</p>
   </section>
 
   <section id="roles" aria-labelledby="titulo-roles">

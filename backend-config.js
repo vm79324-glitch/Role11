@@ -8,5 +8,7 @@
    do Google: isso nunca vai para o aparelho nem para o código público. */
 window.BORA_BACKEND = {
   supabaseUrl: "https://obzwcqaqhpinawgcojpb.supabase.co",
-  supabaseAnonKey: "sb_publishable_Stio1YdelfmC1UPsYvz5zg_6671uYjz"
+  supabaseAnonKey: "sb_publishable_Stio1YdelfmC1UPsYvz5zg_6671uYjz",
+  /* Chave pública VAPID (Web Push). A privada fica só no servidor. */
+  vapidPublicKey: "BNihxg6giUZroPeYFURoYddTTRLmWzrQW-Xn71mPlAu1GULYlnJWTOmXVoF7ZC60YLrGMtCpAvE4JbF70eXSHdE"
 };

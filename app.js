@@ -213,7 +213,7 @@ function anuncioSeguro(bruto) {
            vao: contagemSegura(bruto.vao), interesse: contagemSegura(bruto.interesse) };
 }
 function estadoSeguro(bruto) {
-  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, favoritos: [], lembretes: false, lembretesAvisados: {} };
+  const limpo = { marcas: {}, anuncios: [], conta: null, faixa: null, responsavel: false, favoritos: [], lembretes: false, lembretesAvisados: {}, notificacoesEscolha: null };
   if (!bruto || typeof bruto !== "object") return limpo;
   if (bruto.marcas && typeof bruto.marcas === "object") {
     for (const [id, marca] of Object.entries(bruto.marcas)) {
@@ -243,6 +243,8 @@ function estadoSeguro(bruto) {
     }
   }
   limpo.lembretes = bruto.lembretes === true;
+  if (bruto.notificacoesEscolha === "sim" || bruto.notificacoesEscolha === "nao")
+    limpo.notificacoesEscolha = bruto.notificacoesEscolha;
   if (bruto.lembretesAvisados && typeof bruto.lembretesAvisados === "object") {
     for (const [id, dia] of Object.entries(bruto.lembretesAvisados)) {
       if (idRealSeguro(id) && typeof dia === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dia))
@@ -552,6 +554,7 @@ function desenharLembretes() {
         ? " e notificação neste aparelho." : ".");
   }
   avisarLembreteLocal(proximos);
+  desenharBoasVindasNotificacoes();
 }
 async function avisarLembreteLocal(proximos) {
   if (!estado.lembretes || !proximos.length) return;
@@ -573,6 +576,85 @@ async function avisarLembreteLocal(proximos) {
     } catch (e) { /* sem notificação: o aviso na tela continua */ }
   }
 }
+
+/* Web Push gratuito (VAPID): assinatura só após toque e permissão,
+   guardada na conta da pessoa. Desligar remove a assinatura. */
+function chaveVapidBytes(base64url) {
+  const resto = "=".repeat((4 - base64url.length % 4) % 4);
+  const bruto = atob((base64url + resto).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bruto, c => c.charCodeAt(0));
+}
+function pushSuportado() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+async function assinarPush() {
+  if (!pushSuportado() || Notification.permission !== "granted") return false;
+  if (!sessaoAtual || !sessaoAtual.user.id) return false;
+  const cfg = window.BORA_BACKEND || {};
+  if (!cfg.vapidPublicKey) return false;
+  try {
+    const registro = await navigator.serviceWorker.ready;
+    let assinatura = await registro.pushManager.getSubscription();
+    if (!assinatura) assinatura = await registro.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: chaveVapidBytes(cfg.vapidPublicKey)
+    });
+    const dados = assinatura.toJSON();
+    await renovarSessaoSePreciso();
+    await chamarBackend("/rest/v1/push_subscriptions?on_conflict=endpoint", {
+      metodo: "POST", autenticado: true,
+      prefer: "resolution=merge-duplicates,return=minimal",
+      corpo: { user_id: sessaoAtual.user.id, endpoint: dados.endpoint,
+        p256dh: dados.keys.p256dh, auth: dados.keys.auth,
+        updated_at: new Date().toISOString() } });
+    return true;
+  } catch (e) { return false; }
+}
+async function cancelarPush() {
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    const registro = await navigator.serviceWorker.getRegistration();
+    const assinatura = registro && await registro.pushManager.getSubscription();
+    if (assinatura) {
+      if (sessaoAtual && sessaoAtual.user.id) {
+        await chamarBackend("/rest/v1/push_subscriptions?endpoint=eq." +
+          encodeURIComponent(assinatura.endpoint),
+          { metodo: "DELETE", autenticado: true }).catch(() => {});
+      }
+      await assinatura.unsubscribe().catch(() => {});
+    }
+  } catch (e) { /* desligado neste aparelho de qualquer forma */ }
+}
+/* Cartão de boas-vindas: pede permissão logo no início, como outros
+   aplicativos, mas só após toque. Quem recusar não é incomodado de novo;
+   pode ligar depois em Lembretes. */
+function desenharBoasVindasNotificacoes() {
+  const secao = document.getElementById("boas-vindas-notificacoes");
+  if (!secao) return;
+  const mostrar = pushSuportado() && !estado.notificacoesEscolha &&
+    Notification.permission === "default";
+  secao.hidden = !mostrar;
+}
+const botaoAtivarNotificacoes = document.getElementById("notificacoes-ativar");
+if (botaoAtivarNotificacoes) botaoAtivarNotificacoes.addEventListener("click", async () => {
+  let permissao = "denied";
+  try { permissao = await Notification.requestPermission(); } catch (e) { /* segue */ }
+  estado.notificacoesEscolha = permissao === "granted" ? "sim" : "nao";
+  if (permissao === "granted") {
+    estado.lembretes = true;
+    await assinarPush();
+  }
+  salvarEstado(estado);
+  desenharBoasVindasNotificacoes();
+  desenharLembretes();
+});
+const botaoAgoraNao = document.getElementById("notificacoes-agora-nao");
+if (botaoAgoraNao) botaoAgoraNao.addEventListener("click", () => {
+  estado.notificacoesEscolha = "nao";
+  salvarEstado(estado);
+  desenharBoasVindasNotificacoes();
+});
+
 const caixaLembretes = document.getElementById("lembretes-ativar");
 if (caixaLembretes) caixaLembretes.addEventListener("change", async () => {
   estado.lembretes = caixaLembretes.checked === true;
@@ -582,6 +664,14 @@ if (caixaLembretes) caixaLembretes.addEventListener("change", async () => {
       Notification.permission === "default") {
     try { await Notification.requestPermission(); } catch (e) { /* segue sem */ }
   }
+  if (estado.lembretes) {
+    estado.notificacoesEscolha = "sim";
+    await assinarPush();
+  } else {
+    await cancelarPush();
+  }
+  salvarEstado(estado);
+  desenharBoasVindasNotificacoes();
   desenharLembretes();
 });
 
