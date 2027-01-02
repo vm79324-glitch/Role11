@@ -465,3 +465,15 @@ html[data-tema="escuro"] .menu-inferior a.ativo{color:#ffb02e;background:#33290f
 @media (max-width:480px){
   .roteiros-grade{grid-template-columns:1fr}
 }
+
+/* Seletor de idioma PT/ES da fronteira: no topo, alvo de toque amplo. */
+.seletor-idioma{display:inline-flex;flex:0 0 auto;border:1px solid var(--borda);border-radius:999px;overflow:hidden;background:#ffffff;box-shadow:var(--sombra)}
+.seletor-idioma button{font:inherit;font-weight:800;font-size:.85rem;min-height:2.55rem;min-width:2.75rem;padding:.45rem .6rem;border:0;background:transparent;color:var(--suave);cursor:pointer}
+.seletor-idioma button.ativo{background:var(--ambar,#f59e0b);color:#172033}
+.seletor-idioma button:focus-visible{outline:3px solid #b45309;outline-offset:-3px}
+html[data-tema="escuro"] .seletor-idioma{background:#1a2948}
+html[data-tema="escuro"] .seletor-idioma button{color:var(--suave)}
+html[data-tema="escuro"] .seletor-idioma button.ativo{background:#ffb02e;color:#172033}
+@media (max-width:380px){
+  .topo-acoes{flex-wrap:wrap;justify-content:center}
+}

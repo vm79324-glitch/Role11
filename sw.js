@@ -1,8 +1,8 @@
 "use strict";
 /* Service worker: guarda só a casca do próprio aplicativo para abrir
    offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
-const CACHE = "conecta-uruguaiana-v49";
-const ARQUIVOS = ["./", "index.html", "privacidade.html", "termos.html", "styles.css", "tema.js", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
+const CACHE = "conecta-uruguaiana-v50";
+const ARQUIVOS = ["./", "index.html", "privacidade.html", "termos.html", "styles.css", "tema.js", "idioma.js", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 
 self.addEventListener("install", evento => {

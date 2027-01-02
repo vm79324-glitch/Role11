@@ -1581,6 +1581,7 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
     localStorage.removeItem("conecta-clima-cache");
     localStorage.removeItem("conecta-fronteira-cache");
     if (typeof window.temaVoltarAoAparelho === "function") window.temaVoltarAoAparelho();
+    if (typeof window.idiomaVoltarAoAparelho === "function") window.idiomaVoltarAoAparelho();
   } catch (e) { /* sem armazenamento */ }
   document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => { r.checked = false; });
   const caixaRespApagar = document.getElementById("responsavel-ciencia");
@@ -1612,7 +1613,9 @@ async function baixarMeusDados() {
       anuncios_de_exemplo: copiaLocal.anuncios,
       favoritos: copiaLocal.favoritos,
       lembretes_encontros_marcados: copiaLocal.lembretes,
-      tema_preferido: document.documentElement.getAttribute("data-tema") || "claro"
+      tema_preferido: document.documentElement.getAttribute("data-tema") || "claro",
+      idioma_preferido: typeof window.idiomaAtualApp === "function"
+        ? window.idiomaAtualApp() : "pt"
     },
     conta_google: sessaoAtual && sessaoAtual.user
       ? { nome: sessaoAtual.user.nome, email: sessaoAtual.user.email }
