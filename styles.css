@@ -429,3 +429,21 @@ html[data-tema="escuro"] .menu-inferior a.ativo{color:#ffb02e;background:#33290f
 @media (min-width:59rem){.menu-inferior{border-left:1px solid var(--borda);border-right:1px solid var(--borda);
   border-radius:1rem 1rem 0 0}}
 @media (max-width:360px){.menu-inferior a{font-size:.7rem}.menu-inferior svg{width:1.3rem;height:1.3rem}}
+
+
+/* Destaques de hoje (2027-01-02): cartões curtos logo após o topo,
+   sem sobreposição em celular estreito, claro e escuro. */
+#destaques{margin-top:1.2rem}
+.destaques-grade{grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr))}
+.destaque{border-top:4px solid var(--ambar)}
+.destaque-encontro{border-top-color:var(--verde)}
+.destaque-clima{border-top-color:var(--azul)}
+.destaque-empresa{border-top-color:var(--ambar)}
+.destaque-turismo{border-top-color:var(--rosa)}
+.destaque-fronteira{border-top-color:var(--teal)}
+.destaque h3{overflow-wrap:anywhere}
+.destaque .acoes .botao-link{flex:1;text-align:center}
+@media (max-width:480px){
+  #destaques{margin-top:.8rem}
+  .destaques-grade{grid-template-columns:1fr}
+}

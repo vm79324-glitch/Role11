@@ -806,6 +806,110 @@ if (caixaLembretes) caixaLembretes.addEventListener("change", async () => {
 });
 
 
+
+/* Destaques de hoje: resumo curto logo após o topo. Só conteúdo real:
+   próximo encontro publicado, clima resumido, empresa ativada após
+   contrato (oculta e exemplo nunca entram como reais), ponto turístico
+   do dia em rotação diária e atalho da fronteira. Idade respeitada. */
+function desenharDestaques() {
+  const lista = document.getElementById("lista-destaques");
+  if (!lista) return;
+  const agora = Date.now();
+  const dia = numeroDoDiaUruguaiana(agora);
+  const cartoes = [];
+
+  const proximo = (Array.isArray(dadosReais.roles) ? dadosReais.roles : [])
+    .filter(r => r.inicio && encontroAtual(r, agora) && podeVerIdade(r.idade))
+    .sort((a, b) => a.inicio - b.inicio)[0];
+  cartoes.push(proximo ? `
+    <article class="cartao destaque destaque-encontro">
+      <span class="etiqueta quando">${escapar(seloQuando(proximo, agora))}</span>
+      <span class="etiqueta cat-${escapar(proximo.tipo)}">${escapar(TIPOS[proximo.tipo] || "Encontro")}</span>
+      ${seloIdade(proximo.idade)}
+      <h3>${escapar(proximo.titulo)}</h3>
+      <p class="meta">📍 ${escapar(proximo.local)}</p>
+      <p class="meta">🕐 ${escapar(proximo.horario)} · ${(proximo.vao || 0)} ${proximo.vao === 1 ? "pessoa vai" : "pessoas vão"}</p>
+      <div class="acoes"><a class="botao-link" href="#roles">Ver e marcar presença</a></div>
+    </article>` : `
+    <article class="cartao destaque destaque-encontro">
+      <span class="etiqueta">Encontros</span>
+      <h3>Sem encontro confirmado</h3>
+      <p class="meta">Novos encontros reais aparecem aqui e na agenda da semana.</p>
+      <div class="acoes"><a class="botao-link" href="#agenda">Ver agenda</a></div>
+    </article>`);
+
+  cartoes.push(`
+    <article class="cartao destaque destaque-clima">
+      <span class="etiqueta cat-natureza">Clima</span>
+      <h3 id="destaque-clima-titulo">Clima em Uruguaiana</h3>
+      <p class="meta" id="destaque-clima-texto">Carregando o clima…</p>
+      <div class="acoes"><a class="botao-link" href="#clima">Ver próximos dias</a></div>
+    </article>`);
+
+  const empresas = (Array.isArray(dadosReais.estabelecimentos) ? dadosReais.estabelecimentos : [])
+    .filter(e => e.visivel && podeVerIdade(e.idade));
+  if (empresas.length) {
+    const empresa = empresas[Math.abs(dia) % empresas.length];
+    const aberto = estadoAberto(empresa);
+    cartoes.push(`
+    <article class="cartao destaque destaque-empresa">
+      <span class="etiqueta cat-noite">Empresa parceira</span>
+      ${seloIdade(empresa.idade)}
+      <h3>${escapar(empresa.nome)}</h3>
+      ${empresa.categoria ? `<p class="meta">${escapar(empresa.categoria)}</p>` : ""}
+      <p class="meta">🕐 ${escapar(empresa.horario)}${aberto ? ` · <strong class="${aberto.startsWith("Aberto") ? "aberto" : "fechado"}">${escapar(aberto)}</strong>` : ""}</p>
+      <div class="acoes"><a class="botao-link" href="#estabelecimentos">Ver estabelecimentos</a></div>
+    </article>`);
+  } else {
+    cartoes.push(`
+    <article class="cartao destaque destaque-empresa">
+      <span class="etiqueta">Para empresas</span>
+      <h3>Sua empresa em destaque</h3>
+      <p class="meta">Espaço para empresas parceiras, após contrato e ativação.</p>
+      <div class="acoes"><a class="botao-link" href="#contato">Falar com a administração</a></div>
+    </article>`);
+  }
+
+  const pontos = (Array.isArray(dadosReais.turismo) && dadosReais.turismo.length
+    ? dadosReais.turismo : TURISMO).filter(l => podeVerIdade(l.idade));
+  if (pontos.length) {
+    const ponto = pontos[Math.abs(dia) % pontos.length];
+    cartoes.push(`
+    <article class="cartao destaque destaque-turismo">
+      <span class="etiqueta cat-cultura">Ponto do dia</span>
+      ${seloIdade(ponto.idade)}
+      <h3>${escapar(ponto.nome)}</h3>
+      <p class="meta">${escapar(ponto.detalhe)}</p>
+      ${ponto.local ? `<p class="meta">📍 ${escapar(ponto.local)}</p>` : ""}
+      <div class="acoes"><a class="botao-link" href="#turismo">Ver pontos turísticos</a></div>
+    </article>`);
+  }
+
+  cartoes.push(`
+    <article class="cartao destaque destaque-fronteira">
+      <span class="etiqueta cat-jovens">Fronteira</span>
+      <h3>Paso de los Libres</h3>
+      <p class="meta" id="destaque-fronteira-texto">Cotação do peso e documentos para atravessar.</p>
+      <div class="acoes"><a class="botao-link" href="#fronteira">Ver fronteira</a></div>
+    </article>`);
+
+  /* Preserva clima/cotação já carregados ao redesenhar os destaques. */
+  const climaAnterior = document.getElementById("destaque-clima-texto");
+  const climaTituloAnterior = document.getElementById("destaque-clima-titulo");
+  const fronteiraAnterior = document.getElementById("destaque-fronteira-texto");
+  const climaTexto = climaAnterior && !climaAnterior.textContent.startsWith("Carregando")
+    ? climaAnterior.textContent : "";
+  const climaTitulo = climaTituloAnterior && climaTituloAnterior.textContent !== "Clima em Uruguaiana"
+    ? climaTituloAnterior.textContent : "";
+  const fronteiraTexto = fronteiraAnterior &&
+    fronteiraAnterior.textContent !== "Cotação do peso e documentos para atravessar."
+    ? fronteiraAnterior.textContent : "";
+  lista.innerHTML = cartoes.join("");
+  if (climaTexto) document.getElementById("destaque-clima-texto").textContent = climaTexto;
+  if (climaTitulo) document.getElementById("destaque-clima-titulo").textContent = climaTitulo;
+  if (fronteiraTexto) document.getElementById("destaque-fronteira-texto").textContent = fronteiraTexto;
+}
+
 /* Agenda da semana: encontros reais dos próximos 7 dias, agrupados por
    dia (Hoje, Amanhã, data). Só conteúdo real e dentro da faixa etária;
    encontro passado ou sem data não entra. Sem duplicar a lista completa:
@@ -1280,6 +1384,7 @@ function centrarMapaNaMinhaLocalizacao() {
 })();
 
 function desenharTudo() {
+  desenharDestaques();
   desenharLembretes();
   desenharAgenda();
   desenharFavoritos();
@@ -3119,6 +3224,11 @@ carregarDadosReais();
       partes.push("vento de " + numero(atual.wind_speed_10m) + " km/h");
     document.getElementById("clima-detalhes").textContent = partes.join(" · ") + ".";
     document.getElementById("clima-dica").textContent = dica(dados);
+    const destaqueClima = document.getElementById("destaque-clima-texto");
+    const destaqueClimaTitulo = document.getElementById("destaque-clima-titulo");
+    if (destaqueClimaTitulo) destaqueClimaTitulo.textContent =
+      icone + " " + numero(atual.temperature_2m) + "°C · " + texto;
+    if (destaqueClima) destaqueClima.textContent = dica(dados);
     dias.textContent = "";
     diario.time.slice(0, 5).forEach((dataISO, i) => {
       const [iconeDia, textoDia] = condicao(diario.weather_code[i]);
@@ -3172,6 +3282,8 @@ carregarDadosReais();
       agora.hidden = true;
       dias.hidden = true;
       msg.textContent = "Clima indisponível agora. O restante do aplicativo funciona normalmente.";
+      const destaqueClima = document.getElementById("destaque-clima-texto");
+      if (destaqueClima) destaqueClima.textContent = "Clima indisponível agora.";
       tentar.hidden = false;
     }
   }
@@ -3209,6 +3321,9 @@ carregarDadosReais();
       ? "Cotação de referência da fonte."
       : "Cotação de " + quando.toLocaleDateString("pt-BR") + " às "
         + quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ".";
+    const destaqueFronteira = document.getElementById("destaque-fronteira-texto");
+    if (destaqueFronteira) destaqueFronteira.textContent =
+      "R$ 1 = " + fmt(1 / bid, 2) + " pesos (referência). Documentos para atravessar.";
     caixa.hidden = false;
     tentar.hidden = true;
     msg.textContent = guardadoEm
