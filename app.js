@@ -519,7 +519,7 @@ function desenharRoles() {
     <article class="cartao">
       <span class="etiqueta">Exemplo</span>
       <h3>Anuncie aqui seu evento</h3>
-      <p class="meta">Seu encontro ou evento para a cidade inteira ver, com data, local e quantas pessoas irão.</p>
+      <p class="meta">Apareça para quem procura encontro em Uruguaiana, com data, local e contagem de quem irá. Anúncio: R$ 5 (demonstração, sem cobrança por enquanto).</p>
       <div class="acoes"><a class="botao-link" href="#anunciar">Anunciar encontro</a>
       <a class="botao-link" href="#contato">Falar com a administração</a></div>
     </article>` : "";
@@ -602,13 +602,15 @@ function desenharEstabelecimentos() {
       <article class="cartao">
         <span class="etiqueta">Exemplo</span>
         <h4>Sua empresa no aplicativo</h4>
-        <p class="meta">Nome, endereço, telefone e horário de funcionamento, separados por dia, noite e madrugada.</p>
+        <p class="meta">Seja encontrado por quem procura onde ir na cidade: nome, endereço, telefone e horário sempre atualizados.</p>
+        <p class="meta">✓ Destaque por dia, noite ou madrugada · ✓ Botão para ligar · ✓ Rota no mapa</p>
         <div class="acoes"><a class="botao-link" href="#contato">Quero anunciar</a></div>
       </article>
       <article class="cartao">
         <span class="etiqueta">Exemplo</span>
         <h4>Anuncie aqui sua empresa</h4>
-        <p class="meta">Apareça para quem procura onde ir em Uruguaiana, com botão para ligar e ver no mapa.</p>
+        <p class="meta">Quem está decidindo o encontro vê sua empresa no momento certo, com selo de aberto agora.</p>
+        <p class="meta">Mensalidade com desconto para empresas parceiras. Fale com a administração e garanta seu lugar desde o início.</p>
         <div class="acoes"><a class="botao-link" href="#contato">Falar com a administração</a></div>
       </article>` : "";
   }
