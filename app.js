@@ -1205,7 +1205,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
       combinaBusca(l.nome, l.categoria, bairroBusca(l), l.detalhe, l.local)), grupo);
   document.getElementById(elementoId).innerHTML = lugares.map(l => `
     <article class="cartao"${l.real ? ` data-stat-card data-stat-tipo="place" data-stat-id="${escapar(l.id)}"` : ""}>
-      ${l.real && blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) ? blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) : `<div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>`}
+      ${blocoFoto("place", l.id, l.nome, l.real ? l.foto : "", l.real ? l.fotoCredito : "") || `<div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>`}
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
@@ -3649,11 +3649,42 @@ function fotoAprovada(tipo, id, fotoReserva, creditoReserva) {
     return { id: "", url: urlSegura(fotoReserva), credito: creditoReserva || "" };
   return null;
 }
+/* Fotos reais com licença livre (Wikimedia Commons), conferidas em
+   2027-01-02. Só entra foto do lugar exato, com autor, licença e link
+   para a página do arquivo. Foto enviada e aprovada tem prioridade. */
+const FOTOS_LIVRES = {
+  "orla do rio uruguai": {
+    url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Sunset_at_Uruguaiana.jpg/960px-Sunset_at_Uruguaiana.jpg?utm_source=en.wikivoyage.org&utm_campaign=index&utm_content=thumbnail",
+    credito: "Finoqueto, CC BY-SA 3.0, Wikimedia Commons",
+    fonte: "https://en.wikivoyage.org/wiki/File:Sunset_at_Uruguaiana.jpg" },
+  "esplanada da estacao ferrea": {
+    url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Antiga_Esta%C3%A7%C3%A3o_ferrovi%C3%A1ria_de_Uruguaiana_%E2%80%A2_1.jpg/500px-Antiga_Esta%C3%A7%C3%A3o_ferrovi%C3%A1ria_de_Uruguaiana_%E2%80%A2_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20200707015322",
+    credito: "Geogast, CC BY, Wikimedia Commons",
+    fonte: "https://commons.wikimedia.org/wiki/File:Antiga_Esta%C3%A7%C3%A3o_ferrovi%C3%A1ria_de_Uruguaiana_%E2%80%A2_1.jpg",
+    posicao: "center 30%" },
+  "paso de los libres": {
+    url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Monumento_al_General_Madariaga%2C_Paso_de_los_Libres.jpg/960px-Monumento_al_General_Madariaga%2C_Paso_de_los_Libres.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20071022015738",
+    credito: "Dario Alpern, CC BY-SA 3.0, Wikimedia Commons",
+    fonte: "https://commons.wikimedia.org/wiki/File:Monumento_al_General_Madariaga,_Paso_de_los_Libres.jpg" },
+  "paso de los libres (argentina)": null
+};
+FOTOS_LIVRES["paso de los libres (argentina)"] = FOTOS_LIVRES["paso de los libres"];
+function fotoLivre(nome) {
+  const chave = String(nome || "").toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").trim();
+  return FOTOS_LIVRES[chave] || null;
+}
 function blocoFoto(tipo, id, nome, fotoReserva, creditoReserva) {
-  const foto = fotoAprovada(tipo, id, fotoReserva, creditoReserva);
+  const foto = fotoAprovada(tipo, id, fotoReserva, creditoReserva) ||
+    (tipo === "place" ? fotoLivre(nome) : null);
   if (!foto || !urlSegura(foto.url)) return "";
-  return `<div class="foto foto-real"><img src="${escapar(foto.url)}" alt="Foto de ${escapar(nome)}" loading="lazy" decoding="async" width="640" height="360"></div>` +
-    (foto.credito ? `<p class="meta foto-credito">Foto: ${escapar(foto.credito)}</p>` : "") +
+  const credito = foto.credito
+    ? (foto.fonte && urlSegura(foto.fonte)
+      ? `<p class="meta foto-credito">Foto: <a href="${escapar(foto.fonte)}" target="_blank" rel="noopener">${escapar(foto.credito)}</a></p>`
+      : `<p class="meta foto-credito">Foto: ${escapar(foto.credito)}</p>`)
+    : "";
+  return `<div class="foto foto-real"><img src="${escapar(foto.url)}" alt="Foto de ${escapar(nome)}" loading="lazy" decoding="async" width="640" height="360"${foto.posicao ? ` style="object-position:${escapar(foto.posicao)}"` : ""}></div>` +
+    credito +
     (foto.id ? `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="photo" data-denuncia-id="${escapar(foto.id)}" data-denuncia-nome="foto de ${escapar(nome)}">Denunciar foto</button></div>` : "");
 }
 function botaoEnviarFoto(tipo, id, nome) {
