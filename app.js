@@ -2014,6 +2014,16 @@ const SECOES_ADMIN = [
       `<div class="acoes">${botaoAdmin("foto-aprovar", f.id, "Aprovar foto")}` +
       `${botaoAdmin("foto-recusar", f.id, "Não aprovar")}</div></article>`
     ).join("") },
+  { id: "admin-candidatos", nome: "eventos de fontes oficiais", rpc: "admin_pending_event_candidates",
+    vazio: "Nenhum candidato aguardando aprovação.",
+    desenhar: candidatos => candidatos.map(c =>
+      `<article class="cartao"><h4>${escapar(c.title || "Evento sem título")}</h4>` +
+      `<p class="meta">${escapar([c.starts_at ? new Date(c.starts_at).toLocaleString("pt-BR") : "sem data", c.location_text, (c.age_rating ? c.age_rating + "+" : "Livre")].filter(Boolean).join(" · "))}</p>` +
+      `<p class="meta">${escapar(c.summary || "")}</p>` +
+      `<p class="meta">Fonte: <a href="${escapar(c.source_url || "#")}" target="_blank" rel="noopener noreferrer">${escapar(c.source_name || "fonte oficial")}</a></p>` +
+      `<div class="acoes">${botaoAdmin("candidato-aprovar", c.id, "Aprovar e publicar")}` +
+      `${botaoAdmin("candidato-recusar", c.id, "Recusar")}</div></article>`
+    ).join("") },
   { id: "admin-conteudo", nome: "conteúdo",
     caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
     vazio: "Nenhum encontro ou evento no servidor ainda.",
@@ -2118,7 +2128,11 @@ const ACOES_ADMIN = {
   "avaliacao-aprovar": { rpc: "admin_moderate_review", corpo: id => ({ p_review: id, p_status: "approved" }),
     confirmar: "Aprovar esta avaliação? Ela passa a contar na média e o comentário aparece." },
   "avaliacao-recusar": { rpc: "admin_moderate_review", corpo: id => ({ p_review: id, p_status: "rejected" }),
-    confirmar: "Não aprovar esta avaliação? Ela não aparece nem conta na média." }
+    confirmar: "Não aprovar esta avaliação? Ela não aparece nem conta na média." },
+  "candidato-aprovar": { rpc: "admin_review_event_candidate", corpo: id => ({ p_id: id, p_status: "approved" }),
+    confirmar: "Publicar este evento? Confira antes data, local e classificação na fonte oficial." },
+  "candidato-recusar": { rpc: "admin_review_event_candidate", corpo: id => ({ p_id: id, p_status: "rejected" }),
+    confirmar: "Recusar este candidato? Ele não será publicado." }
 };
 document.addEventListener("click", async evento => {
   const botao = evento.target.closest("[data-admin-acao]");
@@ -3321,3 +3335,36 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(() => { /* offline é bônus nesta etapa */ });
   });
 }
+
+/* Menu inferior: destaca a seção visível e foca a busca ao tocar. */
+(function menuInferior(){
+  const links=[...document.querySelectorAll(".menu-inferior a[data-menu]")];
+  if(!links.length) return;
+  const alvos={inicio:"inicio",encontros:"roles",mapa:"mapa",buscar:"buscar",conta:"conta"};
+  function ativar(chave){
+    links.forEach(a=>{
+      const ativo=a.dataset.menu===chave;
+      a.classList.toggle("ativo",ativo);
+      if(ativo) a.setAttribute("aria-current","true"); else a.removeAttribute("aria-current");
+    });
+  }
+  ativar("inicio");
+  links.forEach(a=>a.addEventListener("click",()=>{
+    ativar(a.dataset.menu);
+    if(a.dataset.menu==="buscar"){
+      setTimeout(()=>{const c=document.getElementById("campo-busca"); if(c) c.focus({preventScroll:true});},450);
+    }
+  }));
+  if("IntersectionObserver" in window){
+    const obs=new IntersectionObserver(entradas=>{
+      entradas.filter(e=>e.isIntersecting)
+        .sort((a,b)=>b.intersectionRatio-a.intersectionRatio)
+        .slice(0,1)
+        .forEach(e=>{
+          const chave=Object.keys(alvos).find(k=>alvos[k]===e.target.id);
+          if(chave) ativar(chave);
+        });
+    },{rootMargin:"-25% 0px -55% 0px",threshold:[0,.1,.35]});
+    Object.values(alvos).forEach(id=>{const el=document.getElementById(id); if(el) obs.observe(el);});
+  }
+})();
