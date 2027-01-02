@@ -431,7 +431,7 @@
           <li>Bairro e cidade</li>
           <li>Sem taxa de ativação</li>
         </ul>
-        <div class="acoes"><a class="botao-link" href="mailto:Vm79324@gmail.com?subject=Conecta%20Uruguaiana%20%E2%80%94%20plano%20Presen%C3%A7a">Falar sobre o plano</a></div>
+        <div class="acoes"><a class="botao-link" href="#quero-participar" data-plano-interesse="presenca">Quero participar</a></div>
       </article>
       <article class="cartao plano plano-essencial">
         <h3>Essencial</h3>
@@ -443,7 +443,7 @@
           <li>Contato direto e descrição</li>
           <li>Selo “Aberto agora”</li>
         </ul>
-        <div class="acoes"><a class="botao-link" href="mailto:Vm79324@gmail.com?subject=Conecta%20Uruguaiana%20%E2%80%94%20plano%20Essencial">Falar sobre o plano</a></div>
+        <div class="acoes"><a class="botao-link" href="#quero-participar" data-plano-interesse="essencial">Quero participar</a></div>
       </article>
       <article class="cartao plano plano-plus">
         <p class="plano-selo">Mais escolhido</p>
@@ -456,7 +456,7 @@
           <li>Prioridade na categoria</li>
           <li>1 oferta e 2 eventos por mês</li>
         </ul>
-        <div class="acoes"><a class="botao-link" href="mailto:Vm79324@gmail.com?subject=Conecta%20Uruguaiana%20%E2%80%94%20plano%20Plus">Falar sobre o plano</a></div>
+        <div class="acoes"><a class="botao-link" href="#quero-participar" data-plano-interesse="plus">Quero participar</a></div>
       </article>
       <article class="cartao plano plano-destaque">
         <h3>Destaque</h3>
@@ -468,7 +468,7 @@
           <li>Destaque na página inicial</li>
           <li>Vagas limitadas</li>
         </ul>
-        <div class="acoes"><a class="botao-link" href="mailto:Vm79324@gmail.com?subject=Conecta%20Uruguaiana%20%E2%80%94%20plano%20Destaque">Falar sobre o plano</a></div>
+        <div class="acoes"><a class="botao-link" href="#quero-participar" data-plano-interesse="destaque">Quero participar</a></div>
       </article>
     </div>
     <article class="cartao plano-encontro">
@@ -477,6 +477,54 @@
       <div class="acoes"><a class="botao-link" href="#anunciar">Anunciar encontro</a></div>
     </article>
     <p class="aviso plano-aviso">Cobrança ainda não ativa. Valores de lançamento, confirmados no contrato. A empresa só aparece após contrato e ativação; antes, fica oculta. Sem promessa de clientes ou faturamento.</p>
+    <article class="cartao interesse-empresa" id="quero-participar">
+      <h3>Quero participar</h3>
+      <p class="meta">Cadastro de interesse, sem cobrança e sem compromisso. A empresa não aparece no aplicativo por este cadastro; só após contrato e ativação. Responsável maior de 18 anos, com login Google.</p>
+      <form id="form-interesse-empresa" autocomplete="on">
+        <label>Nome da empresa
+          <input name="empresa" maxlength="80" required autocomplete="organization" placeholder="Ex.: Café da Praça">
+        </label>
+        <label>Nome do responsável (18+)
+          <input name="responsavel" maxlength="80" required autocomplete="name" placeholder="Seu nome">
+        </label>
+        <label>Categoria
+          <select name="categoria" required>
+            <option value="alimentacao">Alimentação</option>
+            <option value="comercio">Comércio</option>
+            <option value="servicos">Serviços</option>
+            <option value="beleza_saude">Beleza e saúde</option>
+            <option value="bar_noite">Bar e noite (18+)</option>
+            <option value="cultura_lazer">Cultura e lazer</option>
+            <option value="turismo">Turismo</option>
+            <option value="outro">Outro</option>
+          </select>
+        </label>
+        <label>Bairro
+          <input name="bairro" maxlength="80" autocomplete="address-level3" placeholder="Ex.: Centro">
+        </label>
+        <label>Telefone ou WhatsApp
+          <input name="telefone" maxlength="30" inputmode="tel" autocomplete="tel" placeholder="(55) 99999-9999">
+        </label>
+        <label>E-mail de contato
+          <input name="email" type="email" maxlength="120" autocomplete="email" placeholder="empresa@exemplo.com">
+        </label>
+        <label>Plano de interesse
+          <select name="plano" id="interesse-plano" required>
+            <option value="ainda_nao_sei">Ainda não sei</option>
+            <option value="presenca">Presença — grátis</option>
+            <option value="essencial">Essencial — R$ 19,90/mês</option>
+            <option value="plus">Plus — R$ 39,90/mês</option>
+            <option value="destaque">Destaque — R$ 79,90/mês</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" name="maior18" required> Sou maior de 18 anos e responsável por este cadastro.</label>
+        <label class="check"><input type="checkbox" name="autoriza" required> Autorizo o contato sobre os planos. Sem cobrança por este cadastro.</label>
+        <p class="aviso">Usamos só estes dados para contato comercial. Você pode baixar ou apagar seus dados na seção Conta. Não envie senha, código ou documento.</p>
+        <button type="submit" class="botao-principal" id="interesse-enviar">Enviar interesse</button>
+        <p id="interesse-msg" role="status"></p>
+      </form>
+      <div id="meus-interesses"></div>
+    </article>
     <div class="acoes plano-contato">
       <a class="botao-link" href="mailto:Vm79324@gmail.com?subject=Conecta%20Uruguaiana%20%E2%80%94%20empresa%20e%20contrato">Contato e contrato</a>
     </div>
@@ -757,6 +805,11 @@
         <h3>Denúncias</h3>
         <p class="meta">Golpe, encontro falso, abuso e conteúdo ilegal para revisar.</p>
         <div id="admin-denuncias"></div>
+      </article>
+      <article class="cartao">
+        <h3>Interesse de empresas</h3>
+        <p class="meta">Cadastro “Quero participar”, sem cobrança. Não publica a empresa; contato só com autorização.</p>
+        <div id="admin-interesses"></div>
       </article>
       <article class="cartao">
         <h3>Empresas pendentes</h3>

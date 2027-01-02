@@ -1781,6 +1781,10 @@ function mensagemLimite(e) {
   if (d.includes("limite_interesses")) return "Muitas marcações em pouco tempo. Espera um instante e tenta de novo.";
   if (d.includes("limite_roles_dia")) return "Limite diário de anúncios atingido. Tente amanhã.";
   if (d.includes("limite_empresas_dia")) return "Limite diário de empresas atingido. Tente amanhã.";
+  if (d.includes("limite_interesse_empresa")) return "Muitos cadastros de interesse em pouco tempo. Tente mais tarde.";
+  if (d.includes("interesse_ja_pendente")) return "Esta empresa já tem um cadastro aguardando contato.";
+  if (d.includes("somente_18")) return "Cadastro de empresa somente para responsável maior de 18 anos, com faixa etária declarada na Conta.";
+  if (d.includes("login_obrigatorio")) return "Entre com Google na seção Conta para enviar o interesse.";
   if (d.includes("limite_avaliacoes")) return "Muitas avaliações em pouco tempo. Tente mais tarde.";
   if (d.includes("comentario_com_contato")) return "Retire link, e-mail ou telefone do comentário.";
   if (d.includes("idade_nao_declarada")) return "Declare sua faixa etária na seção Conta para avaliar.";
@@ -1989,8 +1993,20 @@ function registrarDecisaoAdmin(acao) {
     "candidato-aprovar": "Evento oficial aprovado", "candidato-recusar": "Evento oficial recusado",
     "avaliacao-aprovar": "Avaliação aprovada", "avaliacao-recusar": "Avaliação não aprovada",
     "foto-aprovar": "Foto aprovada", "foto-recusar": "Foto não aprovada",
-    "empresa-aprovar": "Empresa aprovada", "empresa-recusar": "Empresa recusada",
+    "interesse-contato": { rpc: "admin_review_business_lead",
+    corpo: id => ({ p_id: id, p_status: "contacted" }),
+    confirmar: "Marcar contato feito? A empresa não será publicada por isso." },
+  "interesse-recusar": { rpc: "admin_review_business_lead",
+    corpo: id => ({ p_id: id, p_status: "rejected" }),
+    confirmar: "Recusar este interesse? Use para spam ou cadastro falso." },
+  "interesse-excluir": { rpc: "admin_review_business_lead",
+    corpo: id => ({ p_id: id, p_status: "deleted" }),
+    confirmar: "Excluir este cadastro e o contato guardado? Isso não tem volta." },
+  "empresa-aprovar": "Empresa aprovada", "empresa-recusar": "Empresa recusada",
     "empresa-ativar": "Empresa ativada para o público",
+    "interesse-contato": "Interesse de empresa contatado",
+    "interesse-recusar": "Interesse de empresa recusado",
+    "interesse-excluir": "Interesse de empresa excluído",
     "empresa-desativar": "Empresa ocultada do público",
     "bloquear": "Usuário bloqueado", "desbloquear": "Usuário desbloqueado",
     "evento-remover": "Encontro removido"
@@ -2044,6 +2060,14 @@ function itensFilaAdmin() {
     botaoAdmin("foto-aprovar", f.id, "Aprovar foto") +
     botaoAdmin("foto-recusar", f.id, "Não aprovar"),
     `<img class="admin-foto-img" data-foto-pendente="${escapar(f.storage_path)}" alt="Foto enviada de ${escapar(f.target_name || "local")}">`));
+  (dadosAdmin["admin-interesses"] || []).forEach(e => add("empresas", 5,
+    e.business_name || "Empresa sem nome",
+    ["Interesse — sem cobrança", e.responsible_name, e.category, e.neighborhood,
+     "Plano: " + (e.plan_interest || "ainda não sei"),
+     e.contact_phone, e.contact_email].filter(Boolean).join(" · "),
+    botaoAdmin("interesse-contato", e.id, "Contato feito") +
+    botaoAdmin("interesse-recusar", e.id, "Recusar") +
+    botaoAdmin("interesse-excluir", e.id, "Excluir dado")));
   (dadosAdmin["admin-empresas"] || []).forEach(e => add("empresas", 5,
     e.name || "Empresa sem nome",
     ["Empresa nova", e.category, e.neighborhood].filter(Boolean).join(" · "),
@@ -2125,6 +2149,19 @@ const SECOES_ADMIN = [
         [d.target_type, d.target_id, d.details || "sem detalhes", d.status].filter(Boolean).join(" · "),
         botaoAdmin("denuncia-resolver", d.id, "Resolver") +
         botaoAdmin("denuncia-descartar", d.id, "Descartar"))
+    ).join("") },
+  { id: "admin-interesses", nome: "interesse de empresas", rpc: "admin_pending_business_leads",
+    vazio: "Nenhum interesse de empresa aguardando contato.",
+    desenhar: interesses => interesses.map(e =>
+      itemAdmin(e.business_name || "Empresa sem nome",
+        [e.responsible_name, e.category, e.neighborhood,
+         "Plano: " + (e.plan_interest || "ainda não sei"),
+         e.contact_phone, e.contact_email,
+         e.created_at ? new Date(e.created_at).toLocaleString("pt-BR") : ""]
+          .filter(Boolean).join(" · "),
+        botaoAdmin("interesse-contato", e.id, "Contato feito") +
+        botaoAdmin("interesse-recusar", e.id, "Recusar") +
+        botaoAdmin("interesse-excluir", e.id, "Excluir dado"))
     ).join("") },
   { id: "admin-empresas", nome: "empresas pendentes",
     caminho: "/rest/v1/businesses?select=id,name,category,neighborhood,status,created_at&status=eq.pending&order=created_at.desc&limit=50",
@@ -2265,6 +2302,15 @@ const ACOES_ADMIN = {
     confirmar: "Bloquear este usuário? Ele não vai poder publicar nem marcar interesse." },
   "desbloquear": { rpc: "admin_unblock_user", corpo: id => ({ p_user: id }),
     confirmar: "Desbloquear este usuário?" },
+  "interesse-contato": { rpc: "admin_review_business_lead",
+    corpo: id => ({ p_id: id, p_status: "contacted" }),
+    confirmar: "Marcar contato feito? A empresa não será publicada por isso." },
+  "interesse-recusar": { rpc: "admin_review_business_lead",
+    corpo: id => ({ p_id: id, p_status: "rejected" }),
+    confirmar: "Recusar este interesse? Use para spam ou cadastro falso." },
+  "interesse-excluir": { rpc: "admin_review_business_lead",
+    corpo: id => ({ p_id: id, p_status: "deleted" }),
+    confirmar: "Excluir este cadastro e o contato guardado? Isso não tem volta." },
   "empresa-aprovar": { rpc: "admin_review_business", corpo: id => ({ p_business: id, p_status: "approved" }),
     confirmar: "Aprovar esta empresa para aparecer no aplicativo?" },
   "empresa-recusar": { rpc: "admin_review_business", corpo: id => ({ p_business: id, p_status: "rejected" }),
@@ -2650,6 +2696,88 @@ async function sincronizarFaixaNoPerfil() {
   }
 }
 
+/* Interesse de empresa: sem cobrança, sem publicar. Só administrador vê. */
+const ROTULOS_PLANO_INTERESSE = { presenca: "Presença", essencial: "Essencial",
+  plus: "Plus", destaque: "Destaque", ainda_nao_sei: "Ainda não sei" };
+async function carregarMeusInteresses() {
+  const caixa = document.getElementById("meus-interesses");
+  if (!caixa) return;
+  if (!sessaoAtual) { caixa.innerHTML = ""; return; }
+  try {
+    await renovarSessaoSePreciso();
+    const lista = await chamarBackend("/rest/v1/rpc/my_business_leads",
+      { metodo: "POST", autenticado: true, corpo: {} });
+    if (!Array.isArray(lista) || !lista.length) { caixa.innerHTML = ""; return; }
+    caixa.innerHTML = "<h4>Meus cadastros de interesse</h4>" + lista.map(e =>
+      `<article class="cartao"><h4>${escapar(e.business_name || "Empresa")}</h4>` +
+      `<p class="meta">${escapar([ROTULOS_PLANO_INTERESSE[e.plan_interest] || e.plan_interest,
+        e.status === "pending" ? "aguardando contato" :
+        e.status === "contacted" ? "contato feito" : "recusado"].filter(Boolean).join(" · "))}</p>` +
+      `<div class="acoes"><button type="button" class="botao-secundario botao-perigo" data-apagar-interesse="${escapar(e.id)}">Apagar este cadastro</button></div></article>`
+    ).join("");
+  } catch (e) { caixa.innerHTML = ""; }
+}
+document.addEventListener("click", async evento => {
+  const plano = evento.target.closest("[data-plano-interesse]");
+  if (plano) {
+    const select = document.getElementById("interesse-plano");
+    if (select) select.value = plano.dataset.planoInteresse;
+    return;
+  }
+  const apagar = evento.target.closest("[data-apagar-interesse]");
+  if (!apagar || !sessaoAtual) return;
+  if (!window.confirm("Apagar este cadastro de interesse e o contato guardado?")) return;
+  apagar.disabled = true;
+  try {
+    await renovarSessaoSePreciso();
+    await chamarBackend("/rest/v1/rpc/delete_my_business_lead",
+      { metodo: "POST", autenticado: true, corpo: { p_id: apagar.dataset.apagarInteresse } });
+    await carregarMeusInteresses();
+  } catch (e) { apagar.disabled = false; }
+});
+const formInteresse = document.getElementById("form-interesse-empresa");
+if (formInteresse) formInteresse.addEventListener("submit", async evento => {
+  evento.preventDefault();
+  const msg = document.getElementById("interesse-msg");
+  const botao = document.getElementById("interesse-enviar");
+  const dados = new FormData(formInteresse);
+  if (!sessaoAtual) {
+    if (msg) msg.textContent = "Entre com Google na seção Conta (responsável 18+) e envie de novo.";
+    const conta = document.getElementById("conta");
+    if (conta) conta.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  if (!String(dados.get("telefone") || "").trim() && !String(dados.get("email") || "").trim()) {
+    if (msg) msg.textContent = "Informe telefone/WhatsApp ou e-mail para contato.";
+    return;
+  }
+  botao.disabled = true;
+  if (msg) msg.textContent = "Enviando…";
+  try {
+    await renovarSessaoSePreciso();
+    await chamarBackend("/rest/v1/rpc/submit_business_lead", {
+      metodo: "POST", autenticado: true,
+      corpo: {
+        p_business_name: String(dados.get("empresa") || "").trim(),
+        p_responsible_name: String(dados.get("responsavel") || "").trim(),
+        p_category: String(dados.get("categoria") || "outro"),
+        p_neighborhood: String(dados.get("bairro") || "").trim(),
+        p_contact_phone: String(dados.get("telefone") || "").trim(),
+        p_contact_email: String(dados.get("email") || "").trim(),
+        p_plan_interest: String(dados.get("plano") || "ainda_nao_sei"),
+        p_contact_authorized: dados.get("autoriza") === "on",
+        p_adult_declared: dados.get("maior18") === "on"
+      } });
+    formInteresse.reset();
+    if (msg) msg.textContent = "Interesse recebido. Sem cobrança e sem compromisso; a empresa não aparece no aplicativo por este cadastro.";
+    await carregarMeusInteresses();
+    if (souAdmin) carregarAdmin();
+  } catch (e) {
+    if (msg) msg.textContent = mensagemLimite(e) ||
+      "Não foi possível enviar. Confira os dados e tente de novo.";
+  } finally { botao.disabled = false; }
+});
+
 async function prepararConta() {
   const botao = document.getElementById("login-google");
   const msg = document.getElementById("login-msg");
@@ -2728,6 +2856,7 @@ async function prepararConta() {
     mostrarSessao(textoPerfil);
     sincronizarFaixaNoPerfil();
     carregarMinhasMarcasReais();
+    carregarMeusInteresses();
     carregarDadosReais();
     /* Administrador: quem decide é o servidor. */
     try {

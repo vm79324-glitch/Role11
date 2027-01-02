@@ -524,6 +524,9 @@ html[data-tema="escuro"] #admin .acoes button.admin-recusar{background:#1a2948;b
 .plano-encontro .acoes .botao-link{flex:1;text-align:center}
 .plano-aviso{border:1px dashed var(--borda);border-radius:.8rem;padding:.8rem;background:var(--cartao)}
 .plano-contato .botao-link{flex:1;text-align:center}
+.interesse-empresa{margin-top:1rem;border-top:4px solid var(--ambar)}
+.interesse-empresa form{max-width:34rem}
+#meus-interesses .cartao{margin-top:.8rem}
 @media (max-width:480px){
   .planos-grade{grid-template-columns:1fr}
   .plano-preco{font-size:1.7rem}
