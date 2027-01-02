@@ -1184,6 +1184,7 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
   try {
     localStorage.removeItem(CHAVE_ESTADO);
     localStorage.removeItem("bora-uruguaiana-faixa-etaria");
+    if (typeof window.temaVoltarAoAparelho === "function") window.temaVoltarAoAparelho();
   } catch (e) { /* sem armazenamento */ }
   document.querySelectorAll('input[name="faixa-etaria"]').forEach(r => { r.checked = false; });
   const caixaRespApagar = document.getElementById("responsavel-ciencia");
@@ -1214,7 +1215,8 @@ async function baixarMeusDados() {
       marcas_em_exemplos: copiaLocal.marcas,
       anuncios_de_exemplo: copiaLocal.anuncios,
       favoritos: copiaLocal.favoritos,
-      lembretes_encontros_marcados: copiaLocal.lembretes
+      lembretes_encontros_marcados: copiaLocal.lembretes,
+      tema_preferido: document.documentElement.getAttribute("data-tema") || "claro"
     },
     conta_google: sessaoAtual && sessaoAtual.user
       ? { nome: sessaoAtual.user.nome, email: sessaoAtual.user.email }

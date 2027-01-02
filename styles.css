@@ -220,3 +220,82 @@ footer{font-size:.92rem}
   .cartao{padding:.95rem}
   .atalhos a{font-size:.88rem;padding:.5rem .8rem}
 }
+
+/* Tema claro/escuro (2027-01-02): botão no topo, escolha guardada no
+   aparelho. Escuro em azul-noite elegante — nada de preto poluído —,
+   com as cores por categoria mantidas e contraste acessível. */
+:root{color-scheme:light}
+.botao-tema{position:absolute;top:1rem;left:1rem;display:inline-flex;align-items:center;
+  justify-content:center;min-height:2.75rem;padding:.55rem 1rem;border:1px solid var(--borda);
+  border-radius:999px;background:#ffffff;color:var(--texto);box-shadow:var(--sombra);
+  font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+.botao-tema:hover{border-color:#d97706;color:#92400e}
+@media (max-width:480px){
+  .topo-legal{padding-top:4.2rem}
+  .botao-tema{top:.8rem;left:.8rem;padding:.55rem .85rem}
+}
+html[data-tema="escuro"]{
+  color-scheme:dark;
+  --fundo:#0b1226; --fundo2:#0e1830; --cartao:#141f3a; --texto:#f2f5ff; --suave:#bcc9e2;
+  --borda:#2e4066; --sombra:0 1px 3px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.35);
+}
+html[data-tema="escuro"] body{
+  background:linear-gradient(180deg,#0d1730 0%,var(--fundo) 38%,var(--fundo2) 100%)}
+html[data-tema="escuro"] .marca{color:#ffb02e}
+html[data-tema="escuro"] .atalhos a,
+html[data-tema="escuro"] .filtros button,
+html[data-tema="escuro"] .acoes button,
+html[data-tema="escuro"] .botao-tema,
+html[data-tema="escuro"] .conta-topo,
+html[data-tema="escuro"] .instalar-fechar,
+html[data-tema="escuro"] .estado-vazio,
+html[data-tema="escuro"] input,
+html[data-tema="escuro"] select,
+html[data-tema="escuro"] textarea{background:#1a2948;color:var(--texto)}
+html[data-tema="escuro"] .filtros button{color:var(--suave)}
+html[data-tema="escuro"] .filtros button.ativo{background:var(--ambar);color:#172033}
+html[data-tema="escuro"] .botao-tema:hover,
+html[data-tema="escuro"] .conta-topo:hover{border-color:#ffb02e;color:#ffb02e}
+html[data-tema="escuro"] .atalhos a[aria-current="page"]{border-color:#ffb02e;color:#ffb02e}
+html[data-tema="escuro"] .periodo-dia{color:#fcd34d}
+html[data-tema="escuro"] .periodo-noite{color:#f9a8d4}
+html[data-tema="escuro"] .periodo-madrugada{color:#7dd3fc}
+html[data-tema="escuro"] .etiqueta.quando{background:#f2f5ff;color:#172033}
+html[data-tema="escuro"] .foto{
+  background:linear-gradient(140deg,#1e3a5f,#312e5f 55%,#4a2545);color:#e6ecfa}
+html[data-tema="escuro"] .foto-fachada{
+  background:linear-gradient(145deg,#173a5e,#123a3a);color:#e6ecfa}
+html[data-tema="escuro"] .foto-iniciais{color:#ffb02e}
+html[data-tema="escuro"] .acoes button.marcado-vou{background:var(--verde);color:#172033}
+html[data-tema="escuro"] .acoes button.marcado-interesse{background:var(--azul);color:#172033}
+html[data-tema="escuro"] .botao-secundario{background:#1a2948;color:var(--texto);border-color:#fb7185}
+html[data-tema="escuro"] .botao-google{background:#f8fafc;color:#172033}
+html[data-tema="escuro"] :focus-visible,
+html[data-tema="escuro"] #conta:focus-visible{outline-color:#ffb02e}
+html[data-tema="escuro"] .legal h3{color:#5eead4}
+html[data-tema="escuro"] .legal a,
+html[data-tema="escuro"] footer a{color:#7dd3fc}
+html[data-tema="escuro"] .aberto{color:#4ade80}
+html[data-tema="escuro"] .fechado,
+html[data-tema="escuro"] .botao-perigo{color:#fda4af !important}
+html[data-tema="escuro"] .botao-perigo{border-color:#fda4af !important}
+html[data-tema="escuro"] #dialogo-denuncia,
+html[data-tema="escuro"] #dialogo-apagar-conta,
+html[data-tema="escuro"] #dialogo-avaliacao,
+html[data-tema="escuro"] #dialogo-foto{background:#141f3a;color:var(--texto)}
+html[data-tema="escuro"] #dialogo-denuncia::backdrop,
+html[data-tema="escuro"] #dialogo-apagar-conta::backdrop,
+html[data-tema="escuro"] #dialogo-avaliacao::backdrop,
+html[data-tema="escuro"] #dialogo-foto::backdrop{background:rgba(3,7,18,.65)}
+html[data-tema="escuro"] .botao-compartilhar{color:#5eead4 !important;border-color:#5eead4 !important}
+html[data-tema="escuro"] .botao-favorito,
+html[data-tema="escuro"] .botao-avaliar,
+html[data-tema="escuro"] .avaliacao-media{color:#fcd34d !important}
+html[data-tema="escuro"] .botao-favorito,
+html[data-tema="escuro"] .botao-avaliar{border-color:#fcd34d !important}
+html[data-tema="escuro"] .botao-favorito.favorito-ativo{background:#3a2f10 !important}
+html[data-tema="escuro"] #perto-de-mim{background:#1a2948;color:#7dd3fc;border-color:#7dd3fc}
+html[data-tema="escuro"] #perto-de-mim.ativo{background:#0369a1;color:#ffffff}
+html[data-tema="escuro"] .distancia{color:#7dd3fc}
+html[data-tema="escuro"] .botao-foto{color:#7dd3fc !important;border-color:#7dd3fc !important}
+html[data-tema="escuro"] ::placeholder{color:#93a5c4}

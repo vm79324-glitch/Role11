@@ -12,16 +12,18 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:url" content="https://vm79324-glitch.github.io/Role11/privacidade.html">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
 <title>Privacidade — Conecta Uruguaiana</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
+<script src="tema.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 <header class="topo topo-legal">
+  <button type="button" id="botao-tema" class="botao-tema" aria-pressed="false" aria-label="Usar tema escuro" title="Tema escuro">🌙 Escuro</button>
   <p class="marca">Conecta Uruguaiana</p>
   <h1>Privacidade</h1>
   <nav class="atalhos" aria-label="Voltar e ver as regras">
@@ -70,7 +72,7 @@
     <h3>Denúncias e moderação</h3>
     <p>Quando tu denuncia um conteúdo, guardamos o que foi denunciado, o motivo (por exemplo golpe, encontro falso, abuso ou dado pessoal exposto), o texto que tu escrever na denúncia e a situação da análise. Isso serve para revisar o conteúdo, proteger outras pessoas e registrar o que foi decidido. A denúncia não é publicada com teu nome para a pessoa denunciada.</p>
     <h3>Dados que ficam no aparelho</h3>
-    <p>O aplicativo guarda no navegador do teu aparelho: tuas marcações, anúncios de exemplo, o nome salvo no formulário local (o e-mail digitado nesse formulário é conferido, mas <strong>não fica guardado</strong>), o tipo de conta escolhido e, se tu entrou com Google, os dados da sessão para tu não precisar entrar toda hora. Um código temporário do login fica só durante o processo de entrada e é apagado em seguida. O aplicativo também guarda uma cópia dos próprios arquivos (telas e imagens do aplicativo) para abrir sem internet; essa cópia não guarda teus dados pessoais nem respostas do servidor.</p>
+    <p>O aplicativo guarda no navegador do teu aparelho: tuas marcações, anúncios de exemplo, o nome salvo no formulário local (o e-mail digitado nesse formulário é conferido, mas <strong>não fica guardado</strong>), o tipo de conta escolhido, a preferência de tema claro/escuro e, se tu entrou com Google, os dados da sessão para tu não precisar entrar toda hora. Um código temporário do login fica só durante o processo de entrada e é apagado em seguida. O aplicativo também guarda uma cópia dos próprios arquivos (telas e imagens do aplicativo) para abrir sem internet; essa cópia não guarda teus dados pessoais nem respostas do servidor.</p>
     <h3>Localização (“Perto de mim”)</h3>
     <p>Só se você tocar em “Perto de mim” o aplicativo pede a localização ao aparelho, para ordenar lugares por distância aproximada. A localização fica só na memória da página aberta: <strong>não é enviada nem guardada no servidor</strong>, não vira histórico e some ao desligar o botão ou fechar o aplicativo. Sem tocar, nenhuma permissão é pedida.</p>
     <h3>Dados técnicos</h3>
