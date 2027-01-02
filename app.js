@@ -530,15 +530,18 @@ function ordenarPerto(lista) {
 }
 const botaoPerto = document.getElementById("perto-de-mim");
 function atualizarBotaoPerto(mensagem) {
-  if (botaoPerto) {
-    botaoPerto.classList.toggle("ativo", !!minhaLocalizacao);
-    botaoPerto.setAttribute("aria-pressed", String(!!minhaLocalizacao));
-    botaoPerto.textContent = minhaLocalizacao ? "📍 Perto de mim: ligado" : "📍 Perto de mim";
+  for (const botao of [botaoPerto, document.getElementById("mapa-perto")]) {
+    if (!botao) continue;
+    botao.classList.toggle("ativo", !!minhaLocalizacao);
+    botao.setAttribute("aria-pressed", String(!!minhaLocalizacao));
+    botao.textContent = minhaLocalizacao ? "📍 Perto de mim: ligado" : "📍 Perto de mim";
   }
   const msg = document.getElementById("perto-msg");
   if (msg && mensagem !== undefined) msg.textContent = mensagem;
+  const msgMapa = document.getElementById("mapa-msg");
+  if (msgMapa && mensagem !== undefined && mapaAberto) msgMapa.textContent = mensagem;
 }
-if (botaoPerto) botaoPerto.addEventListener("click", () => {
+function alternarPertoDeMim(botao) {
   if (minhaLocalizacao) {
     minhaLocalizacao = null;
     atualizarBotaoPerto("Desligado. Sua localização foi apagada desta página.");
@@ -549,19 +552,20 @@ if (botaoPerto) botaoPerto.addEventListener("click", () => {
     atualizarBotaoPerto("Este aparelho não oferece localização ao aplicativo.");
     return;
   }
-  botaoPerto.disabled = true;
+  if (botao) botao.disabled = true;
   atualizarBotaoPerto("Pedindo sua localização…");
   navigator.geolocation.getCurrentPosition(
     posicao => {
-      botaoPerto.disabled = false;
+      if (botao) botao.disabled = false;
       minhaLocalizacao = coordenadaSegura(posicao.coords.latitude, posicao.coords.longitude);
       atualizarBotaoPerto(minhaLocalizacao
         ? "Ligado: lugares ordenados por distância aproximada. Nada foi guardado no servidor."
         : "Não consegui ler sua localização. Tente novamente.");
       desenharTudo();
+      if (minhaLocalizacao) centrarMapaNaMinhaLocalizacao();
     },
     erro => {
-      botaoPerto.disabled = false;
+      if (botao) botao.disabled = false;
       minhaLocalizacao = null;
       atualizarBotaoPerto(erro && erro.code === 1
         ? "Permissão negada. Sem problema: o aplicativo funciona sem localização."
@@ -569,7 +573,8 @@ if (botaoPerto) botaoPerto.addEventListener("click", () => {
       desenharTudo();
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
-});
+}
+if (botaoPerto) botaoPerto.addEventListener("click", () => alternarPertoDeMim(botaoPerto));
 
 async function compartilhar(botao) {
   const titulo = botao.dataset.compartilharTitulo || "Conecta Uruguaiana";
@@ -991,6 +996,289 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
   if (vazio) vazio.hidden = lugares.length > 0;
 }
 
+/* Mapa da cidade: blocos gratuitos do OpenStreetMap, carregados só ao
+   abrir o mapa. Sem biblioteca externa, sem chave e sem custo. Pinos só
+   de conteúdo que a pessoa pode ver: encontro real futuro, empresa
+   ativada após contrato, turismo e arredores, sempre respeitando a
+   idade. A localização da pessoa nunca é enviada nem guardada. */
+let mapaAberto = false;
+let mapaFiltro = "todos";
+let mapaCentro = { lat: -29.7555, lng: -57.0875 };
+let mapaZoom = 14;
+let mapaPinoSelecionado = null;
+const MAPA_CATEGORIAS = {
+  encontros: "Encontro", empresas: "Empresa",
+  turismo: "Ponto turístico", arredores: "Arredores"
+};
+function pinosDoMapa() {
+  const agora = Date.now();
+  const pinos = [];
+  for (const r of (Array.isArray(dadosReais.roles) ? dadosReais.roles : [])) {
+    if (!r.coord || !encontroAtual(r, agora) || !podeVerIdade(r.idade)) continue;
+    pinos.push({ chave: "encontro:" + r.id, categoria: "encontros",
+      nome: r.titulo, detalhe: TIPOS[r.tipo] || "Encontro",
+      local: r.local, extra: r.horario, idade: r.idade,
+      coord: r.coord, secao: "roles" });
+  }
+  for (const e of (Array.isArray(dadosReais.estabelecimentos)
+      ? dadosReais.estabelecimentos : [])) {
+    /* Empresa oculta nunca entra no mapa, nem para o administrador. */
+    if (!e.visivel || !e.coord || !podeVerIdade(e.idade)) continue;
+    pinos.push({ chave: "empresa:" + e.id, categoria: "empresas",
+      nome: e.nome, detalhe: e.categoria || "Estabelecimento",
+      local: e.endereco, extra: e.horario, idade: e.idade,
+      coord: e.coord, secao: "estabelecimentos" });
+  }
+  const turismo = Array.isArray(dadosReais.turismo) && dadosReais.turismo.length
+    ? dadosReais.turismo
+    : TURISMO.map(l => ({ ...l, coord: coordLocal(l.nome) }));
+  const arredores = Array.isArray(dadosReais.arredores) && dadosReais.arredores.length
+    ? dadosReais.arredores
+    : ARREDORES.map(l => ({ ...l, coord: coordLocal(l.nome) }));
+  for (const [lista, categoria, secao] of [
+      [turismo, "turismo", "turismo"], [arredores, "arredores", "arredores"]]) {
+    for (const l of lista) {
+      if (!l.coord || !podeVerIdade(l.idade)) continue;
+      pinos.push({ chave: categoria + ":" + l.id, categoria,
+        nome: l.nome, detalhe: l.detalhe, local: l.local || "",
+        extra: "", idade: l.idade, coord: l.coord, secao });
+    }
+  }
+  return pinos.filter(p => mapaFiltro === "todos" || p.categoria === mapaFiltro);
+}
+function mapaMundoPx(lat, lng, zoom) {
+  const tamanho = 256 * Math.pow(2, zoom);
+  const latLimitada = Math.max(-85.0511, Math.min(85.0511, lat));
+  const seno = Math.sin(latLimitada * Math.PI / 180);
+  return {
+    x: (lng + 180) / 360 * tamanho,
+    y: (0.5 - Math.log((1 + seno) / (1 - seno)) / (4 * Math.PI)) * tamanho
+  };
+}
+function mapaPxParaCoord(x, y, zoom) {
+  const tamanho = 256 * Math.pow(2, zoom);
+  const lng = x / tamanho * 360 - 180;
+  const n = Math.PI - 2 * Math.PI * y / tamanho;
+  const lat = 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  return { lat: Math.max(-85, Math.min(85, lat)),
+    lng: ((lng + 540) % 360) - 180 };
+}
+function desenharMapa() {
+  if (!mapaAberto) return;
+  const tela = document.getElementById("mapa-tela");
+  const blocos = document.getElementById("mapa-blocos");
+  const camadaPinos = document.getElementById("mapa-pinos");
+  if (!tela || !blocos || !camadaPinos) return;
+  const largura = tela.clientWidth || 320;
+  const altura = tela.clientHeight || 360;
+  const centroPx = mapaMundoPx(mapaCentro.lat, mapaCentro.lng, mapaZoom);
+  const esquerdo = centroPx.x - largura / 2;
+  const topo = centroPx.y - altura / 2;
+  /* Blocos do OpenStreetMap no zoom inteiro mais próximo; o zoom
+     fracionário (pinça) só escala os blocos já pedidos. */
+  const zoomBloco = Math.max(3, Math.min(18, Math.floor(mapaZoom)));
+  const escala = Math.pow(2, mapaZoom - zoomBloco);
+  const ladoBloco = 256 * escala;
+  const centroBloco = mapaMundoPx(mapaCentro.lat, mapaCentro.lng, zoomBloco);
+  const esquerdoBloco = centroBloco.x - largura / 2 / escala;
+  const topoBloco = centroBloco.y - altura / 2 / escala;
+  const totalBlocos = Math.pow(2, zoomBloco);
+  const xIni = Math.floor(esquerdoBloco / 256);
+  const xFim = Math.floor((esquerdoBloco + largura / escala) / 256);
+  const yIni = Math.max(0, Math.floor(topoBloco / 256));
+  const yFim = Math.min(totalBlocos - 1,
+    Math.floor((topoBloco + altura / escala) / 256));
+  let htmlBlocos = "";
+  for (let x = xIni; x <= xFim; x++) {
+    for (let y = yIni; y <= yFim; y++) {
+      const xBloco = ((x % totalBlocos) + totalBlocos) % totalBlocos;
+      const px = Math.round((x * 256 - esquerdoBloco) * escala);
+      const py = Math.round((y * 256 - topoBloco) * escala);
+      htmlBlocos += `<img src="https://tile.openstreetmap.org/${zoomBloco}/${xBloco}/${y}.png" alt="" loading="lazy" decoding="async" referrerpolicy="strict-origin-when-cross-origin" style="left:${px}px;top:${py}px;width:${Math.ceil(ladoBloco)}px;height:${Math.ceil(ladoBloco)}px">`;
+    }
+  }
+  blocos.innerHTML = htmlBlocos;
+  const pinos = pinosDoMapa();
+  let htmlPinos = "";
+  for (const pino of pinos) {
+    const px = mapaMundoPx(pino.coord.lat, pino.coord.lng, mapaZoom);
+    const x = px.x - esquerdo;
+    const y = px.y - topo;
+    if (x < -40 || x > largura + 40 || y < -40 || y > altura + 40) continue;
+    htmlPinos += `<button type="button" class="mapa-pino pino-${pino.categoria}${mapaPinoSelecionado === pino.chave ? " selecionado" : ""}" data-mapa-pino="${escapar(pino.chave)}" style="left:${Math.round(x)}px;top:${Math.round(y)}px" aria-label="${escapar(MAPA_CATEGORIAS[pino.categoria] + ": " + pino.nome)}"><span aria-hidden="true">●</span></button>`;
+  }
+  if (minhaLocalizacao) {
+    const px = mapaMundoPx(minhaLocalizacao.lat, minhaLocalizacao.lng, mapaZoom);
+    const x = px.x - esquerdo;
+    const y = px.y - topo;
+    if (x >= -20 && x <= largura + 20 && y >= -20 && y <= altura + 20)
+      htmlPinos += `<span class="mapa-eu" style="left:${Math.round(x)}px;top:${Math.round(y)}px" role="img" aria-label="Sua localização aproximada"></span>`;
+  }
+  camadaPinos.innerHTML = htmlPinos;
+  const msg = document.getElementById("mapa-msg");
+  if (msg && !msg.dataset.fixo) {
+    msg.textContent = pinos.length
+      ? pinos.length + (pinos.length === 1 ? " pino neste filtro." : " pinos neste filtro.")
+      : mapaFiltro === "empresas"
+        ? "Nenhuma empresa ativada ainda. Empresa aparece após contrato."
+        : "Nenhum pino neste filtro ainda.";
+  }
+  desenharResumoMapa(pinos);
+}
+function desenharResumoMapa(pinos) {
+  const resumo = document.getElementById("mapa-resumo");
+  if (!resumo) return;
+  const pino = (pinos || pinosDoMapa()).find(p => p.chave === mapaPinoSelecionado);
+  if (!pino) { resumo.hidden = true; resumo.innerHTML = ""; return; }
+  const rota = "https://www.google.com/maps/dir/?api=1&destination=" +
+    encodeURIComponent(pino.coord.lat + "," + pino.coord.lng);
+  resumo.hidden = false;
+  resumo.innerHTML = `
+    <span class="etiqueta">${escapar(MAPA_CATEGORIAS[pino.categoria])}</span>
+    ${seloIdade(pino.idade)}
+    <h3>${escapar(pino.nome)}</h3>
+    ${pino.detalhe ? `<p class="meta">${escapar(pino.detalhe)}</p>` : ""}
+    ${pino.local ? `<p class="meta">📍 ${escapar(pino.local)}</p>` : ""}
+    ${pino.extra ? `<p class="meta">🕐 ${escapar(pino.extra)}</p>` : ""}
+    ${textoDistancia(pino)}
+    <div class="acoes">
+      <a class="botao-link" href="${escapar(rota)}" target="_blank" rel="noopener noreferrer">Traçar rota</a>
+      <a class="botao-link" href="#${escapar(pino.secao)}">Ver na lista</a>
+    </div>`;
+}
+function enquadrarPinosMapa() {
+  const pinos = pinosDoMapa();
+  if (!pinos.length) return;
+  if (pinos.length === 1) {
+    mapaCentro = { ...pinos[0].coord };
+    mapaZoom = Math.max(mapaZoom, 15);
+    desenharMapa();
+    return;
+  }
+  const tela = document.getElementById("mapa-tela");
+  const largura = (tela && tela.clientWidth) || 320;
+  const altura = (tela && tela.clientHeight) || 360;
+  const pontos = pinos.map(p => mapaMundoPx(p.coord.lat, p.coord.lng, 0));
+  const xs = pontos.map(p => p.x), ys = pontos.map(p => p.y);
+  const spanX = Math.max(...xs) - Math.min(...xs);
+  const spanY = Math.max(...ys) - Math.min(...ys);
+  const zoomX = spanX > 0 ? Math.log2((largura - 70) / spanX) : 16;
+  const zoomY = spanY > 0 ? Math.log2((altura - 90) / spanY) : 16;
+  mapaZoom = Math.max(9, Math.min(16, Math.floor(Math.min(zoomX, zoomY) * 2) / 2));
+  mapaCentro = mapaPxParaCoord(
+    (Math.min(...xs) + Math.max(...xs)) / 2 * Math.pow(2, mapaZoom),
+    (Math.min(...ys) + Math.max(...ys)) / 2 * Math.pow(2, mapaZoom), mapaZoom);
+  desenharMapa();
+}
+function centrarMapaNaMinhaLocalizacao() {
+  if (!mapaAberto || !minhaLocalizacao) return;
+  mapaCentro = { ...minhaLocalizacao };
+  mapaZoom = Math.max(mapaZoom, 15);
+  desenharMapa();
+}
+(function ligarMapa() {
+  const abrir = document.getElementById("mapa-abrir");
+  const area = document.getElementById("mapa-area");
+  const inicio = document.getElementById("mapa-inicio");
+  const tela = document.getElementById("mapa-tela");
+  if (!abrir || !area || !tela) return;
+  abrir.addEventListener("click", () => {
+    mapaAberto = true;
+    area.hidden = false;
+    if (inicio) inicio.hidden = true;
+    atualizarBotaoPerto();
+    desenharMapa();
+    if (minhaLocalizacao) centrarMapaNaMinhaLocalizacao();
+  });
+  document.querySelectorAll(".filtro-mapa").forEach(botao => {
+    botao.addEventListener("click", () => {
+      mapaFiltro = botao.dataset.mapaFiltro || "todos";
+      sincronizarFiltros(".filtro-mapa", botao);
+      mapaPinoSelecionado = null;
+      const msg = document.getElementById("mapa-msg");
+      if (msg) delete msg.dataset.fixo;
+      if (mapaFiltro === "arredores") enquadrarPinosMapa();
+      else desenharMapa();
+    });
+  });
+  const zoom = delta => {
+    mapaZoom = Math.max(10, Math.min(17, mapaZoom + delta));
+    desenharMapa();
+  };
+  document.getElementById("mapa-mais").addEventListener("click", () => zoom(1));
+  document.getElementById("mapa-menos").addEventListener("click", () => zoom(-1));
+  document.getElementById("mapa-centro").addEventListener("click", () => {
+    mapaCentro = { lat: -29.7555, lng: -57.0875 };
+    mapaZoom = 14;
+    desenharMapa();
+  });
+  document.getElementById("mapa-ver-todos").addEventListener("click", enquadrarPinosMapa);
+  const perto = document.getElementById("mapa-perto");
+  if (perto) perto.addEventListener("click", () => alternarPertoDeMim(perto));
+  tela.addEventListener("click", evento => {
+    const botao = evento.target.closest("[data-mapa-pino]");
+    if (!botao) return;
+    mapaPinoSelecionado = botao.dataset.mapaPino;
+    desenharMapa();
+    const resumo = document.getElementById("mapa-resumo");
+    if (resumo) resumo.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  /* Arrastar com dedo ou mouse; pinça com dois dedos aproxima/afasta. */
+  const ponteiros = new Map();
+  let arrasto = null;
+  let pincaDistancia = 0;
+  tela.addEventListener("pointerdown", evento => {
+    if (evento.target.closest("button, a")) return;
+    ponteiros.set(evento.pointerId, { x: evento.clientX, y: evento.clientY });
+    tela.setPointerCapture(evento.pointerId);
+    if (ponteiros.size === 1)
+      arrasto = { x: evento.clientX, y: evento.clientY, centro: { ...mapaCentro } };
+    if (ponteiros.size === 2) {
+      const [a, b] = [...ponteiros.values()];
+      pincaDistancia = Math.hypot(a.x - b.x, a.y - b.y);
+      arrasto = null;
+    }
+  });
+  tela.addEventListener("pointermove", evento => {
+    if (!ponteiros.has(evento.pointerId)) return;
+    ponteiros.set(evento.pointerId, { x: evento.clientX, y: evento.clientY });
+    if (ponteiros.size === 2 && pincaDistancia > 0) {
+      const [a, b] = [...ponteiros.values()];
+      const distancia = Math.hypot(a.x - b.x, a.y - b.y);
+      if (distancia > 0) {
+        mapaZoom = Math.max(10, Math.min(17,
+          mapaZoom + Math.log2(distancia / pincaDistancia)));
+        pincaDistancia = distancia;
+        desenharMapa();
+      }
+      return;
+    }
+    if (!arrasto) return;
+    const centroPx = mapaMundoPx(arrasto.centro.lat, arrasto.centro.lng, mapaZoom);
+    mapaCentro = mapaPxParaCoord(
+      centroPx.x - (evento.clientX - arrasto.x),
+      centroPx.y - (evento.clientY - arrasto.y), mapaZoom);
+    desenharMapa();
+  });
+  const soltar = evento => {
+    ponteiros.delete(evento.pointerId);
+    if (ponteiros.size < 2) pincaDistancia = 0;
+    if (!ponteiros.size) arrasto = null;
+  };
+  tela.addEventListener("pointerup", soltar);
+  tela.addEventListener("pointercancel", soltar);
+  tela.addEventListener("wheel", evento => {
+    if (!evento.ctrlKey && !evento.metaKey) return;
+    evento.preventDefault();
+    zoom(evento.deltaY < 0 ? 0.5 : -0.5);
+  }, { passive: false });
+  let redimensionarTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(redimensionarTimer);
+    redimensionarTimer = setTimeout(desenharMapa, 150);
+  });
+})();
+
 function desenharTudo() {
   desenharLembretes();
   desenharAgenda();
@@ -999,6 +1287,7 @@ function desenharTudo() {
   desenharEstabelecimentos();
   desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte", "turismo", "turismo-vazio");
   desenharLugares("lista-arredores", ARREDORES, dadosReais.arredores, null, "arredores", "arredores-vazio");
+  desenharMapa();
   const msg = document.getElementById("busca-msg");
   const limpar = document.getElementById("limpar-busca");
   if (limpar) limpar.hidden = !termoBusca;

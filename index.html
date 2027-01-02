@@ -74,6 +74,7 @@
     <a href="#roles">Encontros</a>
     <a href="#estabelecimentos">Estabelecimentos</a>
     <a href="#turismo">Pontos turísticos</a>
+    <a href="#mapa">Mapa</a>
     <a href="#anunciar">Anunciar</a>
   </nav>
 </header>
@@ -212,8 +213,45 @@
 
   <section id="mapa" aria-labelledby="titulo-mapa">
     <h2 id="titulo-mapa">Mapa da cidade</h2>
-    <p>Veja a cidade no mapa.</p>
-    <p><a class="botao-link" href="https://www.openstreetmap.org/search?query=Uruguaiana%2C%20RS" target="_blank" rel="noopener noreferrer">Abrir o mapa de Uruguaiana</a></p>
+    <p>Encontros, empresas parceiras, turismo e arredores em um só mapa.</p>
+    <div id="mapa-inicio">
+      <button type="button" id="mapa-abrir" class="botao-principal">Abrir o mapa</button>
+      <p class="aviso">O mapa carrega só ao tocar, para o aplicativo abrir leve.</p>
+    </div>
+    <div id="mapa-area" hidden>
+      <div class="filtros" role="group" aria-label="Filtrar pinos do mapa">
+        <button type="button" class="filtro-mapa ativo" aria-pressed="true" data-mapa-filtro="todos">Todos</button>
+        <button type="button" class="filtro-mapa" aria-pressed="false" data-mapa-filtro="encontros">Encontros</button>
+        <button type="button" class="filtro-mapa" aria-pressed="false" data-mapa-filtro="empresas">Empresas</button>
+        <button type="button" class="filtro-mapa" aria-pressed="false" data-mapa-filtro="turismo">Turismo</button>
+        <button type="button" class="filtro-mapa" aria-pressed="false" data-mapa-filtro="arredores">Arredores</button>
+      </div>
+      <div class="mapa-moldura">
+        <div id="mapa-tela" role="application" aria-label="Mapa interativo de Uruguaiana. Arraste para mover e toque em um pino para ver o resumo.">
+          <div id="mapa-blocos" aria-hidden="true"></div>
+          <div id="mapa-pinos"></div>
+          <div class="mapa-controles">
+            <button type="button" id="mapa-mais" aria-label="Aproximar o mapa">+</button>
+            <button type="button" id="mapa-menos" aria-label="Afastar o mapa">−</button>
+            <button type="button" id="mapa-centro" aria-label="Voltar ao centro de Uruguaiana">⌂</button>
+          </div>
+          <p class="mapa-atribuicao">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>
+        </div>
+      </div>
+      <div class="acoes mapa-acoes">
+        <button type="button" id="mapa-perto" aria-pressed="false">📍 Perto de mim</button>
+        <button type="button" id="mapa-ver-todos" class="botao-secundario">Ver todos os pinos</button>
+      </div>
+      <p id="mapa-msg" class="aviso" role="status"></p>
+      <article id="mapa-resumo" class="cartao mapa-resumo" aria-live="polite" hidden></article>
+      <ul class="mapa-legenda" aria-label="Legenda dos pinos">
+        <li><span class="pino-legenda pino-encontros"></span> Encontros</li>
+        <li><span class="pino-legenda pino-empresas"></span> Empresas</li>
+        <li><span class="pino-legenda pino-turismo"></span> Turismo</li>
+        <li><span class="pino-legenda pino-arredores"></span> Arredores</li>
+      </ul>
+      <p class="aviso">Arraste para mover. Toque em um pino para ver o resumo e a rota. Empresa só aparece após contrato e ativação.</p>
+    </div>
   </section>
 
   <section id="anunciar" aria-labelledby="titulo-anunciar">
