@@ -388,6 +388,13 @@ function avisoFonte(id, texto) {
    usa a folha do aparelho quando existe; senão copia o link da seção. */
 let termoBusca = "";
 let soAbertosAgora = false;
+let filtroBuscaCategoria = "todos";
+let filtroBuscaBairro = "";
+let ordenacaoBusca = "relevancia";
+const GRUPOS_BUSCA = {
+  encontros: "Encontros", empresas: "Empresas",
+  turismo: "Turismo", arredores: "Arredores"
+};
 function normalizarBusca(texto) {
   return String(texto || "").toLowerCase().normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ")
@@ -397,6 +404,75 @@ function combinaBusca(...campos) {
   if (!termoBusca) return true;
   const texto = normalizarBusca(campos.join(" "));
   return termoBusca.split(" ").every(palavra => texto.includes(palavra));
+}
+function nomeBusca(item) {
+  return String((item && (item.titulo || item.nome)) || "");
+}
+function bairroBusca(item) {
+  if (!item) return "";
+  if (item.bairro) return textoLimpo(String(item.bairro), 60);
+  const texto = normalizarBusca([item.local, item.endereco].join(" "));
+  return texto.includes("centro") ? "Centro" : "";
+}
+function buscaAtiva() {
+  return !!(termoBusca || filtroBuscaCategoria !== "todos" ||
+    filtroBuscaBairro || soAbertosAgora || ordenacaoBusca !== "relevancia");
+}
+function combinaFiltrosBusca(grupo, item) {
+  if (filtroBuscaCategoria !== "todos" && filtroBuscaCategoria !== grupo) return false;
+  if (filtroBuscaBairro &&
+      normalizarBusca(bairroBusca(item)) !== normalizarBusca(filtroBuscaBairro)) return false;
+  if (soAbertosAgora &&
+      (grupo !== "empresas" || !estadoAberto(item).startsWith("Aberto"))) return false;
+  return true;
+}
+function avaliacaoBusca(grupo, item) {
+  const tipo = grupo === "empresas" ? "business" :
+    grupo === "turismo" || grupo === "arredores" ? "place" : "";
+  const resumo = tipo && item && item.id
+    ? dadosReais.avaliacoes[tipo + ":" + item.id] : null;
+  return resumo && resumo.quantidade
+    ? { media: Number(resumo.media) || 0, quantidade: resumo.quantidade }
+    : { media: 0, quantidade: 0 };
+}
+function relevanciaBusca(item) {
+  if (!termoBusca) return 0;
+  const nome = normalizarBusca(nomeBusca(item));
+  if (nome === termoBusca) return 0;
+  if (nome.startsWith(termoBusca)) return 1;
+  if (nome.includes(termoBusca)) return 2;
+  if (termoBusca.split(" ").every(p => nome.includes(p))) return 3;
+  return 4;
+}
+function ordenarBusca(lista, grupo) {
+  return lista.map((item, indice) => ({ item, indice })).sort((a, b) => {
+    const nomeA = nomeBusca(a.item), nomeB = nomeBusca(b.item);
+    const porNome = nomeA.localeCompare(nomeB, "pt-BR", { sensitivity: "base" });
+    if (ordenacaoBusca === "nome") return porNome || a.indice - b.indice;
+    if (ordenacaoBusca === "distancia" ||
+        (ordenacaoBusca === "relevancia" && minhaLocalizacao)) {
+      const da = distanciaKm(a.item), db = distanciaKm(b.item);
+      if (da === null && db !== null) return 1;
+      if (da !== null && db === null) return -1;
+      if (da !== null && db !== null && da !== db) return da - db;
+      if (ordenacaoBusca === "distancia") return porNome || a.indice - b.indice;
+    }
+    if (ordenacaoBusca === "avaliacao") {
+      const avA = avaliacaoBusca(grupo, a.item);
+      const avB = avaliacaoBusca(grupo, b.item);
+      if (!!avA.quantidade !== !!avB.quantidade) return avA.quantidade ? -1 : 1;
+      if (avA.media !== avB.media) return avB.media - avA.media;
+      if (avA.quantidade !== avB.quantidade) return avB.quantidade - avA.quantidade;
+      return porNome || a.indice - b.indice;
+    }
+    const rel = relevanciaBusca(a.item) - relevanciaBusca(b.item);
+    if (rel) return rel;
+    if (grupo === "encontros") {
+      const data = (a.item.inicio || Infinity) - (b.item.inicio || Infinity);
+      if (data) return data;
+    }
+    return a.indice - b.indice;
+  }).map(x => x.item);
 }
 function botaoCompartilhar(titulo, texto, secao, statTipo, statId) {
   const stat = statTipo && statId
@@ -904,12 +980,13 @@ function desenharRoles() {
     : "Sem encontro real no momento. Abaixo, exemplos rotulados.");
   const todos = (reais || ROLES_EXEMPLO)
     .concat(estado.anuncios.filter(r => encontroAtual(r, agora)));
-  const visiveis = todos.filter(r => podeVerIdade(r.idade) &&
+  const visiveis = ordenarBusca(todos.filter(r => podeVerIdade(r.idade) &&
+    combinaFiltrosBusca("encontros", r) &&
     (filtroPeriodo === "todos" || r.periodo === filtroPeriodo) &&
     (filtroTipo === "todos" || r.tipo === filtroTipo) &&
-    combinaBusca(r.titulo, r.local, r.horario, TIPOS[r.tipo], PERIODOS[r.periodo],
-      seloQuando(r, agora)));
-  const conviteEvento = !reais && !termoBusca ? `
+    combinaBusca(r.titulo, r.local, bairroBusca(r), r.horario, TIPOS[r.tipo],
+      PERIODOS[r.periodo], seloQuando(r, agora))), "encontros");
+  const conviteEvento = !reais && !buscaAtiva() ? `
     <article class="cartao">
       <span class="etiqueta">Exemplo</span>
       <h3>Anuncie aqui seu evento</h3>
@@ -935,6 +1012,7 @@ function desenharRoles() {
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("") + conviteEvento;
   document.getElementById("roles-vazio").hidden = visiveis.length > 0 || !!conviteEvento;
+  return visiveis.length;
 }
 
 function desenharEstabelecimentos() {
@@ -952,9 +1030,9 @@ function desenharEstabelecimentos() {
       : "Exemplos de como sua empresa pode aparecer. Parcerias em fechamento.");
   let totalEstab = 0;
   for (const periodo of ["dia", "noite", "madrugada"]) {
-    const doPeriodo = ordenarPerto(lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade) &&
-      combinaBusca(e.nome, e.categoria, e.detalhe, e.endereco, e.horario) &&
-      (!soAbertosAgora || estadoAberto(e).startsWith("Aberto"))));
+    const doPeriodo = ordenarBusca(lista.filter(e => e.periodo === periodo && podeVerIdade(e.idade) &&
+      combinaFiltrosBusca("empresas", e) &&
+      combinaBusca(e.nome, e.categoria, bairroBusca(e), e.detalhe, e.endereco, e.horario)), "empresas");
     totalEstab += doPeriodo.length;
     const tituloPeriodo = document.getElementById("estab-titulo-" + periodo);
     if (tituloPeriodo) tituloPeriodo.hidden = doPeriodo.length === 0;
@@ -986,7 +1064,7 @@ function desenharEstabelecimentos() {
       }).join("");
   }
   const exemplos = document.getElementById("estab-exemplos");
-  const mostrarExemplos = !souAdmin && !lista.length && !termoBusca && !soAbertosAgora;
+  const mostrarExemplos = !souAdmin && !lista.length && !buscaAtiva();
   if (exemplos) {
     exemplos.hidden = !mostrarExemplos;
     exemplos.innerHTML = mostrarExemplos ? `
@@ -1012,6 +1090,7 @@ function desenharEstabelecimentos() {
       ? "Estabelecimentos em breve. Estamos fechando parcerias na cidade."
       : "Nenhum estabelecimento neste filtro.";
   }
+  return totalEstab;
 }
 
 function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, secao, vazioId) {
@@ -1019,8 +1098,10 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
   if (fonteId) avisoFonte(fonteId, reais
     ? "Lugares reais publicados no servidor, com contagem real."
     : "Pontos reais da cidade; as contagens abaixo ainda são de exemplo até o servidor ter lugares publicados.");
-  const lugares = ordenarPerto((reais || lugaresExemplo.map(l => ({ ...l, coord: coordLocal(l.nome) })))
-    .filter(l => podeVerIdade(l.idade) && combinaBusca(l.nome, l.detalhe, l.local)));
+  const grupo = secao === "arredores" ? "arredores" : "turismo";
+  const lugares = ordenarBusca((reais || lugaresExemplo.map(l => ({ ...l, coord: coordLocal(l.nome) })))
+    .filter(l => podeVerIdade(l.idade) && combinaFiltrosBusca(grupo, l) &&
+      combinaBusca(l.nome, l.categoria, bairroBusca(l), l.detalhe, l.local)), grupo);
   document.getElementById(elementoId).innerHTML = lugares.map(l => `
     <article class="cartao"${l.real ? ` data-stat-card data-stat-tipo="place" data-stat-id="${escapar(l.id)}"` : ""}>
       ${l.real && blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) ? blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) : `<div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>`}
@@ -1037,6 +1118,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
     </article>`).join("");
   const vazio = vazioId ? document.getElementById(vazioId) : null;
   if (vazio) vazio.hidden = lugares.length > 0;
+  return lugares.length;
 }
 
 /* Mapa da cidade: blocos gratuitos do OpenStreetMap, carregados só ao
@@ -1337,58 +1419,286 @@ function centrarMapaNaMinhaLocalizacao() {
   });
 })();
 
+/* Sugestões e resumo da busca: só conteúdo que a pessoa pode ver.
+   Empresa oculta nunca entra, nem para o administrador; idade é aplicada
+   antes de montar sugestões, bairros e resultados agrupados. */
+let sugestoesBusca = [];
+let sugestaoAtiva = -1;
+function itensBuscaVisiveis() {
+  const agora = Date.now();
+  const itens = [];
+  const encontrosReais = Array.isArray(dadosReais.roles)
+    ? dadosReais.roles.filter(r => encontroAtual(r, agora)) : [];
+  const encontros = (encontrosReais.length ? encontrosReais : ROLES_EXEMPLO)
+    .concat(estado.anuncios.filter(r => encontroAtual(r, agora)));
+  for (const r of encontros) {
+    if (!podeVerIdade(r.idade)) continue;
+    itens.push({ grupo: "encontros", item: r, nome: r.titulo,
+      detalhe: [TIPOS[r.tipo], bairroBusca(r), r.local].filter(Boolean).join(" · "),
+      exemplo: !r.real });
+  }
+  for (const e of (Array.isArray(dadosReais.estabelecimentos)
+      ? dadosReais.estabelecimentos : [])) {
+    if (!e.visivel || !podeVerIdade(e.idade)) continue;
+    itens.push({ grupo: "empresas", item: e, nome: e.nome,
+      detalhe: [e.categoria, bairroBusca(e)].filter(Boolean).join(" · ") });
+  }
+  const gruposLugares = [
+    ["turismo", dadosReais.turismo, TURISMO],
+    ["arredores", dadosReais.arredores, ARREDORES]
+  ];
+  for (const [grupo, reais, locais] of gruposLugares) {
+    const lista = Array.isArray(reais) && reais.length ? reais
+      : locais.map(l => ({ ...l, coord: coordLocal(l.nome) }));
+    for (const l of lista) {
+      if (!podeVerIdade(l.idade)) continue;
+      itens.push({ grupo, item: l, nome: l.nome,
+        detalhe: [l.categoria || GRUPOS_BUSCA[grupo], bairroBusca(l), l.local]
+          .filter(Boolean).join(" · "),
+        exemplo: !l.real });
+    }
+  }
+  return itens;
+}
+function atualizarOpcoesBairro() {
+  const seletor = document.getElementById("busca-bairro");
+  if (!seletor) return;
+  const bairros = [...new Map(itensBuscaVisiveis()
+    .map(x => bairroBusca(x.item)).filter(Boolean)
+    .map(b => [normalizarBusca(b), b])).values()]
+    .sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }));
+  if (filtroBuscaBairro &&
+      !bairros.some(b => normalizarBusca(b) === normalizarBusca(filtroBuscaBairro))) {
+    filtroBuscaBairro = "";
+  }
+  const atual = [...seletor.options].slice(1).map(o => o.value).join("|");
+  if (atual !== bairros.join("|")) {
+    seletor.innerHTML = `<option value="">Todos os bairros</option>` +
+      bairros.map(b => `<option value="${escapar(b)}">${escapar(b)}</option>`).join("");
+  }
+  seletor.value = filtroBuscaBairro;
+}
+function fecharSugestoesBusca() {
+  const caixa = document.getElementById("busca-sugestoes");
+  const campo = document.getElementById("campo-busca");
+  sugestoesBusca = [];
+  sugestaoAtiva = -1;
+  if (caixa) { caixa.hidden = true; caixa.innerHTML = ""; }
+  if (campo) {
+    campo.setAttribute("aria-expanded", "false");
+    campo.removeAttribute("aria-activedescendant");
+  }
+}
+function desenharSugestoesBusca() {
+  const caixa = document.getElementById("busca-sugestoes");
+  const campo = document.getElementById("campo-busca");
+  if (!caixa || !campo) return;
+  const termo = normalizarBusca(campo.value).slice(0, 60);
+  if (termo.length < 2) { fecharSugestoesBusca(); return; }
+  const vistos = new Set();
+  sugestoesBusca = itensBuscaVisiveis()
+    .filter(x => combinaFiltrosBusca(x.grupo, x.item))
+    .map(x => {
+      const nome = normalizarBusca(x.nome);
+      const texto = normalizarBusca([x.nome, x.detalhe, GRUPOS_BUSCA[x.grupo]].join(" "));
+      const palavras = termo.split(" ");
+      if (!palavras.every(p => texto.includes(p))) return null;
+      const pontos = nome === termo ? 0 : nome.startsWith(termo) ? 1 :
+        nome.includes(termo) ? 2 : palavras.every(p => nome.includes(p)) ? 3 : 4;
+      return { ...x, pontos };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.pontos - b.pontos ||
+      a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }))
+    .filter(x => {
+      const chave = x.grupo + "|" + normalizarBusca(x.nome);
+      if (vistos.has(chave)) return false;
+      vistos.add(chave);
+      return true;
+    })
+    .slice(0, 6);
+  sugestaoAtiva = -1;
+  if (!sugestoesBusca.length) { fecharSugestoesBusca(); return; }
+  caixa.innerHTML = sugestoesBusca.map((x, i) => `
+    <button type="button" role="option" id="busca-sugestao-${i}" data-sugestao-busca="${i}" aria-selected="false">
+      <strong>${escapar(x.nome)}</strong>
+      <span><span>${escapar(GRUPOS_BUSCA[x.grupo])}</span>${x.detalhe ? " · " + escapar(x.detalhe) : ""}${x.exemplo ? " · Exemplo" : ""}</span>
+    </button>`).join("");
+  caixa.hidden = false;
+  campo.setAttribute("aria-expanded", "true");
+  campo.removeAttribute("aria-activedescendant");
+}
+function ativarSugestaoBusca(indice) {
+  const caixa = document.getElementById("busca-sugestoes");
+  const campo = document.getElementById("campo-busca");
+  if (!caixa || !campo || !sugestoesBusca.length) return;
+  sugestaoAtiva = (indice + sugestoesBusca.length) % sugestoesBusca.length;
+  caixa.querySelectorAll("[data-sugestao-busca]").forEach((botao, i) => {
+    const ativo = i === sugestaoAtiva;
+    botao.classList.toggle("ativa", ativo);
+    botao.setAttribute("aria-selected", String(ativo));
+  });
+  campo.setAttribute("aria-activedescendant", "busca-sugestao-" + sugestaoAtiva);
+}
+function escolherSugestaoBusca(indice) {
+  const sugestao = sugestoesBusca[indice];
+  const campo = document.getElementById("campo-busca");
+  if (!sugestao || !campo) return;
+  campo.value = sugestao.nome;
+  termoBusca = normalizarBusca(sugestao.nome).slice(0, 60);
+  fecharSugestoesBusca();
+  desenharTudo();
+  campo.focus();
+}
+function sincronizarBotoesAbertos() {
+  for (const id of ["busca-abertos", "filtro-abertos"]) {
+    const botao = document.getElementById(id);
+    if (!botao) continue;
+    botao.classList.toggle("ativo", soAbertosAgora);
+    botao.setAttribute("aria-pressed", String(soAbertosAgora));
+  }
+}
+function desenharResumoBusca(contagens) {
+  const resumo = document.getElementById("busca-resumo");
+  const msg = document.getElementById("busca-msg");
+  const limpar = document.getElementById("limpar-busca");
+  const ativa = buscaAtiva();
+  if (limpar) limpar.hidden = !ativa;
+  sincronizarBotoesAbertos();
+  const total = Object.values(contagens).reduce((soma, n) => soma + n, 0);
+  if (msg) {
+    msg.textContent = !ativa ? "" : total === 0
+      ? "Nada encontrado. Tente outra palavra ou limpe os filtros."
+      : total + (total === 1 ? " resultado" : " resultados") + " nos grupos abaixo.";
+  }
+  if (!resumo) return;
+  resumo.hidden = !ativa;
+  if (!ativa) { resumo.innerHTML = ""; return; }
+  const secoes = { encontros: "roles", empresas: "estabelecimentos",
+    turismo: "turismo", arredores: "arredores" };
+  resumo.innerHTML = Object.keys(GRUPOS_BUSCA)
+    .filter(grupo => filtroBuscaCategoria === "todos" || filtroBuscaCategoria === grupo)
+    .filter(grupo => !soAbertosAgora || grupo === "empresas")
+    .map(grupo => `<a href="#${secoes[grupo]}"><span>${GRUPOS_BUSCA[grupo]}</span>: ${contagens[grupo] || 0}</a>`)
+    .join("");
+}
+function aplicarVisibilidadeBusca() {
+  const secoes = { encontros: "roles", empresas: "estabelecimentos",
+    turismo: "turismo", arredores: "arredores" };
+  for (const [grupo, id] of Object.entries(secoes)) {
+    const secao = document.getElementById(id);
+    if (secao) secao.hidden =
+      (filtroBuscaCategoria !== "todos" && filtroBuscaCategoria !== grupo) ||
+      (soAbertosAgora && grupo !== "empresas");
+  }
+}
+
 function desenharTudo() {
   setTimeout(observarCardsEstatistica, 0);
+  atualizarOpcoesBairro();
+  aplicarVisibilidadeBusca();
   desenharDestaques();
   desenharLembretes();
   desenharAgenda();
   desenharFavoritos();
-  desenharRoles();
-  desenharEstabelecimentos();
-  desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte", "turismo", "turismo-vazio");
-  desenharLugares("lista-arredores", ARREDORES, dadosReais.arredores, null, "arredores", "arredores-vazio");
+  const contagens = {
+    encontros: desenharRoles(),
+    empresas: desenharEstabelecimentos(),
+    turismo: desenharLugares("lista-turismo", TURISMO, dadosReais.turismo, "turismo-fonte", "turismo", "turismo-vazio"),
+    arredores: desenharLugares("lista-arredores", ARREDORES, dadosReais.arredores, null, "arredores", "arredores-vazio")
+  };
   desenharMapa();
-  const msg = document.getElementById("busca-msg");
-  const limpar = document.getElementById("limpar-busca");
-  if (limpar) limpar.hidden = !termoBusca;
-  if (msg) {
-    if (!termoBusca) { msg.textContent = ""; }
-    else {
-      const total = ["lista-roles", "estab-dia", "estab-noite", "estab-madrugada",
-        "lista-turismo", "lista-arredores"]
-        .reduce((soma, id) => soma + document.getElementById(id).querySelectorAll(".cartao").length, 0);
-      msg.textContent = total === 0
-        ? "Nada encontrado. Tente outra palavra."
-        : total + (total === 1 ? " resultado" : " resultados") +
-          " — encontros, estabelecimentos e pontos turísticos abaixo.";
-    }
-  }
+  desenharResumoBusca(contagens);
 }
 
-/* Busca e filtro "só abertos agora": redesenham na hora, sem recarregar. */
+/* Busca profissional: sugestões ao digitar, categoria, bairro, aberto
+   agora, perto e ordenação. Tudo redesenha na hora, sem recarregar e
+   sem revelar empresa oculta ou conteúdo fora da faixa etária. */
 const campoBusca = document.getElementById("campo-busca");
 let buscaTimer = 0;
-if (campoBusca) campoBusca.addEventListener("input", () => {
-  clearTimeout(buscaTimer);
-  buscaTimer = setTimeout(() => {
-    termoBusca = normalizarBusca(campoBusca.value).slice(0, 60);
-    desenharTudo();
-  }, 120);
+if (campoBusca) {
+  campoBusca.addEventListener("input", () => {
+    desenharSugestoesBusca();
+    clearTimeout(buscaTimer);
+    buscaTimer = setTimeout(() => {
+      termoBusca = normalizarBusca(campoBusca.value).slice(0, 60);
+      desenharTudo();
+    }, 120);
+  });
+  campoBusca.addEventListener("focus", desenharSugestoesBusca);
+  campoBusca.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (!document.activeElement ||
+          !document.activeElement.closest("#busca-sugestoes")) {
+        fecharSugestoesBusca();
+      }
+    }, 120);
+  });
+  campoBusca.addEventListener("keydown", evento => {
+    if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+      if (!sugestoesBusca.length) desenharSugestoesBusca();
+      if (!sugestoesBusca.length) return;
+      evento.preventDefault();
+      ativarSugestaoBusca(sugestaoAtiva + (evento.key === "ArrowDown" ? 1 : -1));
+    } else if (evento.key === "Enter" && sugestaoAtiva >= 0) {
+      evento.preventDefault();
+      escolherSugestaoBusca(sugestaoAtiva);
+    } else if (evento.key === "Escape") {
+      fecharSugestoesBusca();
+    }
+  });
+}
+const caixaSugestoesBusca = document.getElementById("busca-sugestoes");
+if (caixaSugestoesBusca) caixaSugestoesBusca.addEventListener("click", evento => {
+  const botao = evento.target.closest("[data-sugestao-busca]");
+  if (botao) escolherSugestaoBusca(Number(botao.dataset.sugestaoBusca));
+});
+const seletorCategoriaBusca = document.getElementById("busca-categoria");
+if (seletorCategoriaBusca) seletorCategoriaBusca.addEventListener("change", () => {
+  filtroBuscaCategoria = GRUPOS_BUSCA[seletorCategoriaBusca.value]
+    ? seletorCategoriaBusca.value : "todos";
+  fecharSugestoesBusca();
+  desenharTudo();
+});
+const seletorBairroBusca = document.getElementById("busca-bairro");
+if (seletorBairroBusca) seletorBairroBusca.addEventListener("change", () => {
+  filtroBuscaBairro = textoLimpo(seletorBairroBusca.value, 60);
+  fecharSugestoesBusca();
+  desenharTudo();
+});
+const seletorOrdemBusca = document.getElementById("busca-ordem");
+if (seletorOrdemBusca) seletorOrdemBusca.addEventListener("change", () => {
+  ordenacaoBusca = ["relevancia", "nome", "distancia", "avaliacao"]
+    .includes(seletorOrdemBusca.value) ? seletorOrdemBusca.value : "relevancia";
+  desenharTudo();
+  if (ordenacaoBusca === "distancia" && !minhaLocalizacao) {
+    alternarPertoDeMim(botaoPerto);
+  }
 });
 const botaoLimparBusca = document.getElementById("limpar-busca");
 if (botaoLimparBusca) botaoLimparBusca.addEventListener("click", () => {
   if (campoBusca) campoBusca.value = "";
   termoBusca = "";
+  filtroBuscaCategoria = "todos";
+  filtroBuscaBairro = "";
+  ordenacaoBusca = "relevancia";
+  soAbertosAgora = false;
+  if (seletorCategoriaBusca) seletorCategoriaBusca.value = "todos";
+  if (seletorBairroBusca) seletorBairroBusca.value = "";
+  if (seletorOrdemBusca) seletorOrdemBusca.value = "relevancia";
+  fecharSugestoesBusca();
   desenharTudo();
   if (campoBusca) campoBusca.focus();
 });
-const botaoAbertos = document.getElementById("filtro-abertos");
-if (botaoAbertos) botaoAbertos.addEventListener("click", () => {
-  soAbertosAgora = !soAbertosAgora;
-  botaoAbertos.classList.toggle("ativo", soAbertosAgora);
-  botaoAbertos.setAttribute("aria-pressed", String(soAbertosAgora));
-  desenharEstabelecimentos();
-});
+for (const id of ["busca-abertos", "filtro-abertos"]) {
+  const botao = document.getElementById(id);
+  if (!botao) continue;
+  botao.addEventListener("click", () => {
+    soAbertosAgora = !soAbertosAgora;
+    fecharSugestoesBusca();
+    desenharTudo();
+  });
+}
 
 document.addEventListener("click", evento => {
   const statEl = evento.target.closest("[data-stat-acao]");
@@ -2585,6 +2895,7 @@ async function carregarDadosReais() {
         tipo: TIPOS[linha.category] ? linha.category : "cultura",
         periodo,
         local: textoLimpo(String(linha.location_text || linha.place || "Uruguaiana"), 110),
+        bairro: textoLimpo(String(linha.neighborhood || linha.bairro || ""), 60),
         horario: horarioDoServidor(linha),
         ...datasDoEncontro(linha),
         idade: idadeDoServidor(linha, periodo === "madrugada" ? 18 : 14),
@@ -2612,6 +2923,7 @@ async function carregarDadosReais() {
         idade: idadeDoServidor(linha, bar ? 18 : 0),
         categoria: textoLimpo(String(linha.categoria_rotulo || ""), 60) ||
           rotulos[linha.category] || "Estabelecimento",
+        bairro: textoLimpo(String(linha.neighborhood || ""), 60),
         detalhe: textoLimpo(String(linha.description || rotulos[linha.category] || "Estabelecimento"), 160),
         endereco: textoLimpo(String(linha.address_text || ""), 140) +
           (linha.neighborhood ? " — " + textoLimpo(String(linha.neighborhood), 60) : ""),
@@ -2633,6 +2945,8 @@ async function carregarDadosReais() {
       return { id, real: true, nome,
         arredores: linha.kind === "arredores" || linha.cat === "arredores",
         idade: idadeDoServidor(linha, 0),
+        categoria: textoLimpo(String(linha.tag || linha.cat || ""), 60),
+        bairro: textoLimpo(String(linha.area || linha.neighborhood || linha.bairro || ""), 60),
         detalhe: textoLimpo(String(linha.detail || linha.note || linha.tag || "Ponto de Uruguaiana"), 180),
         local: textoLimpo(String(linha.location_text || linha.address || linha.area || ""), 110),
         coord: coordenadaSegura(linha.lat, linha.lng),
