@@ -160,3 +160,17 @@ input,select,textarea{min-height:2.75rem}
   border-radius:.7rem;padding:.7rem 1rem;font-weight:800;cursor:pointer;min-height:2.75rem}
 #perto-de-mim.ativo{background:#0369a1;color:#ffffff}
 .distancia{color:#0369a1;font-weight:700}
+
+/* Avaliações moderadas. */
+.avaliacao-media{font-weight:700;color:#92400e}
+.botao-avaliar{flex:0 1 auto !important;color:#92400e !important;border-color:#d97706 !important;padding:.65rem 1rem !important}
+#dialogo-avaliacao{background:#ffffff;box-shadow:var(--sombra);color:var(--texto);border:1px solid var(--borda);
+  border-radius:1rem;padding:1.2rem;max-width:min(92vw,32rem);max-height:calc(100dvh - 2rem);overflow:auto}
+#dialogo-avaliacao::backdrop{background:rgba(15,23,42,.45)}
+#dialogo-avaliacao textarea{width:100%;background:#ffffff;color:var(--texto);border:1px solid var(--borda);
+  border-radius:.6rem;padding:.65rem .75rem;font:inherit;resize:vertical}
+.estrelas{border:1px solid var(--borda);border-radius:.8rem;display:flex;gap:.7rem;flex-wrap:wrap;padding:.7rem}
+.estrelas label{display:inline-flex;align-items:center;gap:.3rem;min-height:2.75rem;font-weight:700}
+.estrelas input{width:1.3rem;height:1.3rem}
+.comentario-avaliacao{border-top:1px solid var(--borda);padding:.7rem 0}
+.comentario-avaliacao p{margin:.25rem 0}

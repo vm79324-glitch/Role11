@@ -374,6 +374,11 @@
         <div id="admin-contratos"></div>
       </article>
       <article class="cartao">
+        <h3>Avaliações pendentes</h3>
+        <p class="meta">Aprovar ou não aprovar nota e comentário antes de aparecer.</p>
+        <div id="admin-avaliacoes"></div>
+      </article>
+      <article class="cartao">
         <h3>Conteúdo</h3>
         <p class="meta">Remover encontro ou evento que não deveria estar no ar.</p>
         <div id="admin-conteudo"></div>
@@ -382,6 +387,32 @@
     <p id="admin-msg" role="status"></p>
   </section>
 </main>
+
+<dialog id="dialogo-avaliacao" aria-labelledby="titulo-avaliacao" aria-describedby="avaliacao-descricao">
+  <h2 id="titulo-avaliacao">Avaliações</h2>
+  <p id="avaliacao-alvo" class="meta"></p>
+  <p id="avaliacao-descricao" class="aviso">Nota e comentário aparecem após aprovação. Sem link, e-mail ou telefone. O autor não é identificado.</p>
+  <div id="avaliacao-comentarios" aria-live="polite"></div>
+  <form id="form-avaliacao" autocomplete="off">
+    <fieldset class="estrelas">
+      <legend>Sua nota</legend>
+      <label><input type="radio" name="nota-avaliacao" value="1"> 1 ★</label>
+      <label><input type="radio" name="nota-avaliacao" value="2"> 2 ★</label>
+      <label><input type="radio" name="nota-avaliacao" value="3"> 3 ★</label>
+      <label><input type="radio" name="nota-avaliacao" value="4"> 4 ★</label>
+      <label><input type="radio" name="nota-avaliacao" value="5"> 5 ★</label>
+    </fieldset>
+    <label>Comentário (opcional, até 280 caracteres)
+      <textarea id="avaliacao-comentario" maxlength="280" rows="3" placeholder="Conte como foi, sem dados pessoais."></textarea>
+    </label>
+    <div class="acoes">
+      <button type="button" id="avaliacao-cancelar" class="botao-secundario">Fechar</button>
+      <button type="button" id="avaliacao-apagar" class="botao-secundario botao-perigo" hidden>Apagar minha avaliação</button>
+      <button type="submit" id="avaliacao-enviar" class="botao-principal">Enviar para aprovação</button>
+    </div>
+    <p id="avaliacao-msg" role="status"></p>
+  </form>
+</dialog>
 
 <dialog id="dialogo-denuncia" aria-labelledby="titulo-denuncia" aria-describedby="denuncia-descricao">
   <h2 id="titulo-denuncia">Denunciar</h2>

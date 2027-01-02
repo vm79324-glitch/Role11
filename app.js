@@ -340,7 +340,7 @@ function escapar(texto) {
 
 /* Dados reais do servidor (null = ainda não carregou ou não há dado real;
    nesse caso a tela usa os exemplos rotulados). */
-let dadosReais = { roles: null, estabelecimentos: null, turismo: null, arredores: null };
+let dadosReais = { roles: null, estabelecimentos: null, turismo: null, arredores: null, avaliacoes: {}, minhasAvaliacoes: {} };
 let marcasReais = {}; /* "evento:<id>"/"lugar:<id>" -> "vou"|"interesse" (logado) */
 function idRealSeguro(valor) {
   return typeof valor === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(valor) ? valor : null;
@@ -389,6 +389,22 @@ function botaoFavorito(tipo, id, nome, secao, idade) {
   if (!idRealSeguro(String(id || ""))) return "";
   const fav = ehFavorito(tipo, id);
   return `<div class="acoes"><button type="button" class="botao-favorito${fav ? " favorito-ativo" : ""}" data-favoritar="${escapar(tipo)}" data-favorito-id="${escapar(id)}" data-favorito-nome="${escapar(nome)}" data-favorito-secao="${escapar(secao)}" data-favorito-idade="${idadeSegura(idade)}" aria-pressed="${fav}" aria-label="${fav ? "Remover dos favoritos" : "Favoritar"} ${escapar(nome)}">${fav ? "★ Favoritado" : "☆ Favoritar"}</button></div>`;
+}
+/* Avaliações moderadas (SQL 22): média só de aprovadas; autor público
+   sem nome nem contato. Empresa oculta e exemplo não têm avaliação. */
+function blocoAvaliacao(tipo, id, nome) {
+  if (!idRealSeguro(String(id || ""))) return "";
+  const resumo = dadosReais.avaliacoes[tipo + ":" + id];
+  const minha = dadosReais.minhasAvaliacoes[tipo + ":" + id];
+  const media = resumo && resumo.quantidade
+    ? "★ " + Number(resumo.media).toFixed(1).replace(".", ",") + " · " +
+      resumo.quantidade + (resumo.quantidade === 1 ? " avaliação" : " avaliações")
+    : "Sem avaliações ainda";
+  const estadoMinha = minha
+    ? " · Sua avaliação: " + ({ pending: "aguardando aprovação", approved: "aprovada", rejected: "não aprovada" }[minha.status] || minha.status)
+    : "";
+  return `<p class="meta avaliacao-media">${escapar(media + estadoMinha)}</p>
+    <div class="acoes"><button type="button" class="botao-avaliar" data-avaliar="${escapar(tipo)}" data-avaliacao-id="${escapar(id)}" data-avaliacao-nome="${escapar(nome)}" aria-label="Avaliar ${escapar(nome)}">${minha ? "Editar avaliação" : "☆ Avaliar"}</button></div>`;
 }
 function desenharFavoritos() {
   const lista = document.getElementById("lista-favoritos");
@@ -913,6 +929,7 @@ function desenharEstabelecimentos() {
             ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}" aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
           </div>
           ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Conecta Uruguaiana", "estabelecimentos") : ""}
+          ${e.visivel ? blocoAvaliacao("business", e.id, e.nome) : ""}
           ${e.visivel ? botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade) : ""}
           ${e.visivel ? botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome) : ""}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
@@ -964,6 +981,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
       ${textoDistancia(l)}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar", l.nome)}
       ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Conecta Uruguaiana", secao)}
+      ${l.real ? blocoAvaliacao("place", l.id, l.nome) : ""}
       ${l.real ? botaoFavorito("place", l.id, l.nome, secao, l.idade) : ""}
       ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
@@ -1445,6 +1463,11 @@ function mensagemLimite(e) {
   if (d.includes("limite_interesses")) return "Muitas marcações em pouco tempo. Espera um instante e tenta de novo.";
   if (d.includes("limite_roles_dia")) return "Limite diário de anúncios atingido. Tente amanhã.";
   if (d.includes("limite_empresas_dia")) return "Limite diário de empresas atingido. Tente amanhã.";
+  if (d.includes("limite_avaliacoes")) return "Muitas avaliações em pouco tempo. Tente mais tarde.";
+  if (d.includes("comentario_com_contato")) return "Retire link, e-mail ou telefone do comentário.";
+  if (d.includes("idade_nao_declarada")) return "Declare sua faixa etária na seção Conta para avaliar.";
+  if (d.includes("local_indisponivel")) return "Este local não está disponível para avaliação.";
+  if (d.includes("conta_bloqueada")) return "Sua conta está bloqueada e não pode avaliar.";
   return "";
 }
 async function chamarBackend(caminho, opcoes) {
@@ -1599,6 +1622,7 @@ async function sairDaConta() {
   } catch (e) { /* encerra local mesmo se a rede falhar */ }
   encerrarSessaoLocal();
   marcasReais = {};
+  dadosReais.minhasAvaliacoes = {};
   mostrarSessao("");
   atualizarBotaoLogin();
   desenharTudo();
@@ -1663,6 +1687,14 @@ const SECOES_ADMIN = [
           ? botaoAdmin("empresa-desativar", e.id, "Desativar")
           : botaoAdmin("empresa-ativar", e.id, "Ativar para o público"))
     ).join("") },
+  { id: "admin-avaliacoes", nome: "avaliações pendentes", rpc: "admin_pending_reviews",
+    vazio: "Nenhuma avaliação aguardando aprovação.",
+    desenhar: avaliacoes => avaliacoes.map(a =>
+      itemAdmin("★".repeat(Math.max(1, Math.min(5, Number(a.rating) || 0))) + " — " + (a.target_name || "Local"),
+        [a.comment || "Sem comentário", a.author_name, a.author_age_band].filter(Boolean).join(" · "),
+        botaoAdmin("avaliacao-aprovar", a.id, "Aprovar") +
+        botaoAdmin("avaliacao-recusar", a.id, "Não aprovar"))
+    ).join("") },
   { id: "admin-conteudo", nome: "conteúdo",
     caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
     vazio: "Nenhum encontro ou evento no servidor ainda.",
@@ -1679,6 +1711,8 @@ const RESUMO_ADMIN = [
   ["empresas_pendentes", "Empresas pendentes"],
   ["denuncias_abertas", "Denúncias abertas"],
   ["denuncias_prioritarias", "Denúncias prioritárias"],
+  ["avaliacoes_pendentes", "Avaliações pendentes"],
+  ["avaliacoes_aprovadas", "Avaliações aprovadas"],
   ["favoritos", "Favoritos"], ["interesses", "Interesses marcados"]
 ];
 function desenharResumoAdmin(resumo) {
@@ -1704,7 +1738,9 @@ async function carregarAdmin() {
     const [resumo, ...resultados] = await Promise.allSettled([
       chamarBackend("/rest/v1/rpc/admin_dashboard_summary",
         { metodo: "POST", autenticado: true, corpo: {} }),
-      ...SECOES_ADMIN.map(secao => chamarBackend(secao.caminho, { autenticado: true }))]);
+      ...SECOES_ADMIN.map(secao => secao.rpc
+        ? chamarBackend("/rest/v1/rpc/" + secao.rpc, { metodo: "POST", autenticado: true, corpo: {} })
+        : chamarBackend(secao.caminho, { autenticado: true }))]);
     desenharResumoAdmin(resumo.status === "fulfilled" ? resumo.value : null);
     const falhas = [];
     resultados.forEach((resultado, indice) => {
@@ -1757,7 +1793,11 @@ const ACOES_ADMIN = {
   "denuncia-resolver": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "resolved" }),
     confirmar: "Marcar esta denúncia como resolvida?" },
   "denuncia-descartar": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "dismissed" }),
-    confirmar: "Descartar esta denúncia?" }
+    confirmar: "Descartar esta denúncia?" },
+  "avaliacao-aprovar": { rpc: "admin_moderate_review", corpo: id => ({ p_review: id, p_status: "approved" }),
+    confirmar: "Aprovar esta avaliação? Ela passa a contar na média e o comentário aparece." },
+  "avaliacao-recusar": { rpc: "admin_moderate_review", corpo: id => ({ p_review: id, p_status: "rejected" }),
+    confirmar: "Não aprovar esta avaliação? Ela não aparece nem conta na média." }
 };
 document.addEventListener("click", async evento => {
   const botao = evento.target.closest("[data-admin-acao]");
@@ -1776,6 +1816,7 @@ document.addEventListener("click", async evento => {
     if (msg) msg.textContent = "Feito. A ação ficou registrada no servidor.";
     await carregarAdmin();
     carregarDadosReais();
+    carregarMinhasAvaliacoes();
   } catch (e) {
     if (msg) msg.textContent = "Ação não aceita pelo servidor. Verifique sua conta de administrador.";
     botao.disabled = false;
@@ -1876,7 +1917,7 @@ async function carregarDadosReais() {
   if (carregandoDados) return;
   carregandoDados = true;
   estadoCarregamento(true, "Carregando conteúdo…", dadosComErro);
-  const [eventos, empresas, lugares, contEventos, contLugares] = await Promise.allSettled([
+  const [eventos, empresas, lugares, contEventos, contLugares, resumosAvaliacoes] = await Promise.allSettled([
     lerTabelaReal([
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status,age_rating,has_alcohol,latitude,longitude&status=eq.published&order=starts_at.asc.nullslast&limit=100",
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
@@ -1891,8 +1932,20 @@ async function carregarDadosReais() {
       "/rest/v1/places?select=id,name,cat,area,note,tag,address,status&status=in.(published,approved)&order=name.asc&limit=100"
     ]),
     lerTabelaReal(["/rest/v1/event_interest_counts?select=*&limit=500"]),
-    lerTabelaReal(["/rest/v1/place_interest_counts?select=*&limit=500"])
+    lerTabelaReal(["/rest/v1/place_interest_counts?select=*&limit=500"]),
+    chamarBackend("/rest/v1/rpc/public_review_summary", {
+      metodo: "POST", autenticado: !!sessaoAtual, corpo: {} })
   ]);
+  if (resumosAvaliacoes.status === "fulfilled" && Array.isArray(resumosAvaliacoes.value)) {
+    dadosReais.avaliacoes = {};
+    for (const linha of resumosAvaliacoes.value) {
+      const tipo = ["business", "place"].includes(linha.target_kind) ? linha.target_kind : null;
+      const id = idRealSeguro(String(linha.target_id || ""));
+      if (tipo && id) dadosReais.avaliacoes[tipo + ":" + id] = {
+        media: Number(linha.media) || 0,
+        quantidade: contagemSegura(linha.quantidade) };
+    }
+  }
   const mapaEventos = contEventos.status === "fulfilled"
     ? contagensPorId(contEventos.value, "event_id") : {};
   const mapaLugares = contLugares.status === "fulfilled"
@@ -1975,8 +2028,26 @@ async function carregarDadosReais() {
     dadosComErro);
   desenharTudo();
 }
+async function carregarMinhasAvaliacoes() {
+  if (!sessaoAtual || !sessaoAtual.user.id) { dadosReais.minhasAvaliacoes = {}; return; }
+  try {
+    const linhas = await chamarBackend("/rest/v1/rpc/my_reviews", {
+      metodo: "POST", autenticado: true, corpo: {} });
+    dadosReais.minhasAvaliacoes = {};
+    if (Array.isArray(linhas)) for (const linha of linhas) {
+      const tipo = ["business", "place"].includes(linha.target_kind) ? linha.target_kind : null;
+      const id = idRealSeguro(String(linha.target_id || ""));
+      if (tipo && id) dadosReais.minhasAvaliacoes[tipo + ":" + id] = {
+        rating: Math.max(1, Math.min(5, Number(linha.rating) || 0)),
+        comment: textoLimpo(String(linha.comment || ""), 280),
+        status: ["pending", "approved", "rejected"].includes(linha.status) ? linha.status : "pending" };
+    }
+    desenharTudo();
+  } catch (e) { /* sem avaliações carregadas, o card segue sem o estado próprio */ }
+}
 async function carregarMinhasMarcasReais() {
   carregarFavoritosServidor();
+  carregarMinhasAvaliacoes();
   marcasReais = {};
   if (!sessaoAtual || !sessaoAtual.user.id) return;
   const meuId = encodeURIComponent(sessaoAtual.user.id);
@@ -2178,6 +2249,106 @@ async function prepararConta() {
     if (msg) msg.textContent = "Não consegui falar com o servidor agora. A demonstração abaixo continua funcionando neste aparelho.";
   }
 }
+/* --- Avaliações moderadas (SQL 22) --- */
+let alvoAvaliacao = null;
+async function abrirAvaliacao(botao) {
+  alvoAvaliacao = { tipo: botao.dataset.avaliar, id: botao.dataset.avaliacaoId,
+                    nome: botao.dataset.avaliacaoNome };
+  const dialogo = document.getElementById("dialogo-avaliacao");
+  const lista = document.getElementById("avaliacao-comentarios");
+  const msg = document.getElementById("avaliacao-msg");
+  document.getElementById("avaliacao-alvo").textContent = alvoAvaliacao.nome;
+  const minha = dadosReais.minhasAvaliacoes[alvoAvaliacao.tipo + ":" + alvoAvaliacao.id];
+  document.querySelectorAll('input[name="nota-avaliacao"]').forEach(campo => {
+    campo.checked = minha && Number(campo.value) === minha.rating;
+  });
+  document.getElementById("avaliacao-comentario").value = minha ? minha.comment : "";
+  document.getElementById("avaliacao-apagar").hidden = !minha;
+  msg.textContent = !sessaoAtual
+    ? "Entre com Google na seção Conta para avaliar."
+    : perfilAtual && perfilAtual.status === "blocked"
+      ? "Sua conta está bloqueada e não pode avaliar."
+      : minha ? "Sua avaliação está " + ({ pending: "aguardando aprovação", approved: "aprovada", rejected: "não aprovada" }[minha.status] || minha.status) + ". Editar volta para aprovação."
+      : "A nota e o comentário aparecem após aprovação da administração.";
+  lista.innerHTML = "<p class='meta'>Carregando avaliações aprovadas…</p>";
+  if (dialogo && typeof dialogo.showModal === "function" && !dialogo.open) dialogo.showModal();
+  try {
+    const linhas = await chamarBackend("/rest/v1/rpc/public_reviews", {
+      metodo: "POST", autenticado: !!sessaoAtual,
+      corpo: { p_target_kind: alvoAvaliacao.tipo, p_target_id: alvoAvaliacao.id } });
+    const aprovadas = Array.isArray(linhas) ? linhas : [];
+    lista.innerHTML = aprovadas.length ? aprovadas.map(a => `
+      <article class="comentario-avaliacao">
+        <p class="meta"><strong>${"★".repeat(Math.max(1, Math.min(5, Number(a.rating) || 0)))}</strong> · Usuário do aplicativo</p>
+        ${a.comment ? `<p>${escapar(textoLimpo(String(a.comment), 280))}</p>` : ""}
+        <div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="review" data-denuncia-id="${escapar(String(a.id || ""))}" data-denuncia-nome="comentário em ${escapar(alvoAvaliacao.nome)}">Denunciar comentário</button></div>
+      </article>`).join("")
+      : "<p class='meta'>Nenhuma avaliação aprovada ainda.</p>";
+  } catch (e) {
+    lista.innerHTML = "<p class='meta'>Não foi possível carregar as avaliações agora.</p>";
+  }
+}
+document.addEventListener("click", evento => {
+  const botao = evento.target.closest("[data-avaliar]");
+  if (botao) abrirAvaliacao(botao);
+});
+const formAvaliacao = document.getElementById("form-avaliacao");
+if (formAvaliacao) {
+  document.getElementById("avaliacao-cancelar").addEventListener("click", () =>
+    document.getElementById("dialogo-avaliacao").close());
+  document.getElementById("avaliacao-apagar").addEventListener("click", async () => {
+    const msg = document.getElementById("avaliacao-msg");
+    if (!alvoAvaliacao || !sessaoAtual) return;
+    if (!window.confirm("Apagar sua avaliação deste local?")) return;
+    try {
+      await renovarSessaoSePreciso();
+      await chamarBackend("/rest/v1/rpc/delete_my_review", {
+        metodo: "POST", autenticado: true,
+        corpo: { p_target_kind: alvoAvaliacao.tipo, p_target_id: alvoAvaliacao.id } });
+      delete dadosReais.minhasAvaliacoes[alvoAvaliacao.tipo + ":" + alvoAvaliacao.id];
+      msg.textContent = "Avaliação apagada.";
+      await carregarDadosReais(); desenharTudo();
+      setTimeout(() => document.getElementById("dialogo-avaliacao").close(), 900);
+    } catch (e) { msg.textContent = "Não foi possível apagar agora. Tente novamente."; }
+  });
+  formAvaliacao.addEventListener("submit", async evento => {
+    evento.preventDefault();
+    const msg = document.getElementById("avaliacao-msg");
+    if (!alvoAvaliacao) return;
+    if (!sessaoAtual || !sessaoAtual.user.id) {
+      msg.textContent = "Entre com Google na seção Conta para avaliar.";
+      return;
+    }
+    if (perfilAtual && perfilAtual.status === "blocked") {
+      msg.textContent = "Sua conta está bloqueada e não pode avaliar.";
+      return;
+    }
+    const nota = Number((new FormData(evento.target)).get("nota-avaliacao"));
+    const comentario = textoLimpo(document.getElementById("avaliacao-comentario").value, 280);
+    if (!(nota >= 1 && nota <= 5)) { msg.textContent = "Escolha de 1 a 5 estrelas."; return; }
+    if (temPalavrao(comentario) || temDadoPessoalOuLink(comentario)) {
+      msg.textContent = "Retire palavrão, link, e-mail ou telefone do comentário.";
+      return;
+    }
+    const enviar = document.getElementById("avaliacao-enviar");
+    enviar.disabled = true;
+    try {
+      await renovarSessaoSePreciso();
+      await chamarBackend("/rest/v1/rpc/submit_review", {
+        metodo: "POST", autenticado: true,
+        corpo: { p_target_kind: alvoAvaliacao.tipo, p_target_id: alvoAvaliacao.id,
+                 p_rating: nota, p_comment: comentario } });
+      msg.textContent = "Avaliação enviada. Ela aparece após aprovação da administração.";
+      await carregarMinhasAvaliacoes();
+      await carregarDadosReais(); desenharTudo();
+      setTimeout(() => document.getElementById("dialogo-avaliacao").close(), 1400);
+    } catch (e) {
+      msg.textContent = mensagemLimite(e) ||
+        "O servidor não aceitou a avaliação agora. Verifique sua conexão.";
+    } finally { enviar.disabled = false; }
+  });
+}
+
 /* --- Denúncia pelo usuário (envio ao servidor, SQL 08) --- */
 let alvoDenuncia = null;
 document.addEventListener("click", evento => {
@@ -2194,6 +2365,8 @@ document.addEventListener("click", evento => {
     document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
     return;
   }
+  const dialogoAvaliacao = document.getElementById("dialogo-avaliacao");
+  if (dialogoAvaliacao && dialogoAvaliacao.open) dialogoAvaliacao.close();
   alvoDenuncia = { tipo: botao.dataset.denunciar, id: botao.dataset.denunciaId,
                    nome: botao.dataset.denunciaNome };
   const dialogo = document.getElementById("dialogo-denuncia");
