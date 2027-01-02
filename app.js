@@ -1,7 +1,7 @@
 "use strict";
 
 /* Bora, Uruguaiana! — versão inicial instalável (PWA).
-   Lê rolês publicados, estabelecimentos aprovados e pontos turísticos do
+   Lê encontros publicados, estabelecimentos aprovados e pontos turísticos do
    servidor gratuito quando existirem; sem dado real (ou sem conexão), mostra
    exemplos claramente rotulados. Login com Google e interesses reais de quem
    está logado ficam mais abaixo. Sem senha própria e sem cobrança. */
@@ -25,7 +25,7 @@ function seloIdade(idade) {
   return `<span class="etiqueta idade-${n}" aria-label="Classificação etária: ${IDADES[n]}">${IDADES[n]}</span>`;
 }
 
-/* Rolês de EXEMPLO (contagens também são exemplos). */
+/* Encontros de EXEMPLO (contagens também são exemplos). */
 const ROLES_EXEMPLO = [
   { id: "bike", titulo: "Passeio de bicicleta", tipo: "esporte", periodo: "dia",
     local: "Saída da Praça Barão do Rio Branco (exemplo)", horario: "domingo, 8h", idade: 0,
@@ -309,13 +309,13 @@ function botoes(id, vao, interesse, real, alvo) {
     </div>
     <p class="contagem">${totalVao} pessoas irão · ${totalInteresse} têm interesse <span>(${real ? "contagem real" : "exemplo"})</span></p>`;
 }
-/* Denúncia pelo usuário: só em conteúdo real (rolê publicado, lugar real
+/* Denúncia pelo usuário: só em conteúdo real (encontro publicado, lugar real
    ou estabelecimento real) — exemplo rotulado não se denuncia. O envio
    exige login e vai para a função submit_report do servidor (SQL 08);
    denúncia envolvendo menor é prioridade máxima na moderação. */
 const MOTIVOS_DENUNCIA = {
   golpe: "Golpe ou cobrança falsa",
-  falso: "Rolê, lugar ou informação falsa",
+  falso: "Encontro, lugar ou informação falsa",
   abuso_menor: "Risco ou abuso envolvendo menor de 18 anos",
   dado_pessoal: "Dado pessoal de alguém exposto",
   horario_errado: "Horário, endereço ou telefone errado",
@@ -384,8 +384,8 @@ let filtroTipo = "todos";
 function desenharRoles() {
   const reais = Array.isArray(dadosReais.roles) && dadosReais.roles.length ? dadosReais.roles : null;
   avisoFonte("roles-fonte", reais
-    ? "Rolês reais publicados no servidor, com contagem real de quem vai e de quem tem interesse."
-    : "Ainda não há rolê real publicado no servidor: abaixo vão exemplos de como vai funcionar.");
+    ? "Encontros reais, com contagem real."
+    : "Sem encontro real no momento. Abaixo, exemplos rotulados.");
   const todos = (reais || ROLES_EXEMPLO).concat(estado.anuncios);
   const visiveis = todos.filter(r => podeVerIdade(r.idade) &&
     (filtroPeriodo === "todos" || r.periodo === filtroPeriodo) &&
@@ -400,7 +400,7 @@ function desenharRoles() {
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento")}
-      ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (rolê de exemplo)") + " · Bora, Uruguaiana!", "roles")}
+      ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Bora, Uruguaiana!", "roles")}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("");
   document.getElementById("roles-vazio").hidden = visiveis.length > 0;
@@ -494,9 +494,9 @@ function desenharTudo() {
         "lista-turismo", "lista-arredores"]
         .reduce((soma, id) => soma + document.getElementById(id).querySelectorAll(".cartao").length, 0);
       msg.textContent = total === 0
-        ? "Nada encontrado para essa busca. Tenta outra palavra, sem acento."
+        ? "Nada encontrado. Tente outra palavra."
         : total + (total === 1 ? " resultado" : " resultados") +
-          " na cidade inteira — rolês, estabelecimentos, pontos turísticos e arredores logo abaixo.";
+          " — encontros, estabelecimentos e pontos turísticos abaixo.";
     }
   }
 }
@@ -568,7 +568,7 @@ document.getElementById("form-anuncio").addEventListener("submit", evento => {
   const horario = textoLimpo(String(dados.get("horario") || ""), 30);
   const msg = document.getElementById("anuncio-msg");
   if (titulo.length < 3 || local.length < 3 || horario.length < 3) {
-    msg.textContent = "Preenche nome, local e horário do rolê para continuar.";
+    msg.textContent = "Preencha nome, local e horário.";
     return;
   }
   if (temPalavrao(titulo + " " + local)) {
@@ -583,7 +583,7 @@ document.getElementById("form-anuncio").addEventListener("submit", evento => {
   if (dados.get("bebida")) idadeAnuncio = 18;
   if (String(dados.get("periodo")) === "madrugada") idadeAnuncio = Math.max(idadeAnuncio, 18);
   if (estado.faixa !== "18+" && idadeAnuncio > 14) {
-    msg.textContent = "Rolê 16+/18+, de madrugada ou com bebida só pode ser anunciado por quem tem 18 anos ou mais. Declara tua faixa etária na seção Conta.";
+    msg.textContent = "Encontro 16+/18+, de madrugada ou com bebida: somente 18+. Declare sua faixa etária em Conta.";
     return;
   }
   const anuncio = anuncioSeguro({
@@ -607,7 +607,7 @@ document.getElementById("form-anuncio").addEventListener("submit", evento => {
   document.querySelectorAll(".filtro-periodo,.filtro-tipo").forEach(b =>
     b.classList.toggle("ativo", b.dataset.periodo === "todos" || b.dataset.tipo === "todos"));
   desenharRoles();
-  msg.textContent = "Anúncio de exemplo publicado na lista de rolês (sem cobrança nesta versão).";
+  msg.textContent = "Anúncio de exemplo publicado, sem cobrança.";
   document.getElementById("roles").scrollIntoView({ behavior: "smooth" });
 });
 
@@ -637,7 +637,7 @@ document.getElementById("form-conta").addEventListener("submit", evento => {
   };
   salvarEstado(estado);
   msg.textContent =
-    "Salvo neste aparelho, sem guardar teu e-mail. O cadastro com login seguro entra na próxima etapa.";
+    "Salvo neste aparelho, sem guardar seu e-mail.";
 });
 
 document.getElementById("apagar-dados").addEventListener("click", () => {
@@ -670,7 +670,7 @@ async function baixarMeusDados() {
   const arquivo = {
     aplicativo: "Bora, Uruguaiana!",
     gerado_em: new Date().toISOString(),
-    aviso: "Arquivo com os teus dados no Bora, Uruguaiana!. Guarda com cuidado e não compartilha: ele pode conter teu nome e e-mail. Senha e código nunca entram aqui.",
+    aviso: "Arquivo com seus dados. Guarde com cuidado: pode conter nome e e-mail. Senha e código não entram aqui.",
     neste_aparelho: {
       faixa_etaria_declarada: copiaLocal.faixa,
       ciencia_do_responsavel: copiaLocal.responsavel,
@@ -689,7 +689,7 @@ async function baixarMeusDados() {
       status: "sem_login",
       explicacao: "Tu não estava logado com Google ao baixar, então este arquivo traz só os dados deste aparelho. Entra com Google e baixa de novo para incluir os dados da conta no servidor."
     };
-    textoMsg = "Arquivo baixado com os dados deste aparelho. Para incluir os dados da conta no servidor, entra com Google e baixa de novo.";
+    textoMsg = "Arquivo baixado. Para incluir dados da conta, entre com Google e baixe novamente.";
   } else {
     if (botao) botao.disabled = true;
     try {
@@ -698,18 +698,18 @@ async function baixarMeusDados() {
         metodo: "POST", autenticado: true, corpo: {}
       });
       arquivo.servidor = { status: "incluido", dados: dadosServidor };
-      textoMsg = "Arquivo baixado com os dados deste aparelho e da tua conta no servidor. Guarda ele com cuidado.";
+      textoMsg = "Arquivo baixado com dados do aparelho e da conta. Guarde com cuidado.";
     } catch (e) {
       const preparando = tabelaAusente(e) || e.status === 404;
       arquivo.servidor = {
         status: preparando ? "ainda_sendo_preparado" : "nao_consegui_agora",
         explicacao: preparando
           ? "A exportação dos dados do servidor ainda está sendo ativada. Este arquivo traz os dados deste aparelho e o nome/e-mail da conta; baixa de novo em alguns dias para incluir o restante."
-          : "Não consegui falar com o servidor agora, então este arquivo traz só os dados deste aparelho e o nome/e-mail da conta. Tenta de novo com conexão."
+          : "Servidor indisponível. Arquivo apenas com dados do aparelho. Tente novamente."
       };
       textoMsg = preparando
         ? "Arquivo baixado com os dados deste aparelho. A parte do servidor ainda está sendo ativada — baixa de novo em alguns dias para incluir tudo."
-        : "Arquivo baixado com os dados deste aparelho, mas o servidor não respondeu agora. Tenta de novo com conexão para incluir os dados da conta.";
+        : "Arquivo baixado sem dados do servidor. Tente novamente com conexão.";
     } finally {
       if (botao) botao.disabled = false;
     }
@@ -745,7 +745,7 @@ if (botaoBaixarDados) botaoBaixarDados.addEventListener("click", baixarMeusDados
     const aviso = document.getElementById("privacidade-msg");
     if (!sessaoAtual || !sessaoAtual.user.id) {
       if (aviso) aviso.textContent =
-        "Para apagar a conta no servidor, entra com Google primeiro. Sem login, o botão “Apagar meus dados deste aparelho” limpa o que está só neste celular.";
+        "Entre com Google para apagar a conta. Sem login, use “Apagar meus dados deste aparelho”.";
       return;
     }
     campo.value = "";
@@ -762,7 +762,7 @@ if (botaoBaixarDados) botaoBaixarDados.addEventListener("click", baixarMeusDados
     evento.preventDefault();
     if (campo.value.trim().toUpperCase() !== "APAGAR") return;
     confirmar.disabled = true;
-    msg.textContent = "Apagando tua conta no servidor…";
+    msg.textContent = "Apagando sua conta…";
     try {
       await renovarSessaoSePreciso();
       await chamarBackend("/rest/v1/rpc/delete_my_account", {
@@ -797,14 +797,14 @@ function faixaSelecionada() {
 }
 function problemaFaixaEtaria(tipoConta) {
   const faixa = faixaSelecionada() || estado.faixa;
-  if (!faixa) return "Declara tua faixa etária para continuar: o aplicativo é para 14 anos ou mais.";
+  if (!faixa) return "Declare sua faixa etária. Idade mínima: 14 anos.";
   if (faixa === "menor14") return "O Bora, Uruguaiana! é para quem tem 14 anos ou mais, então não dá para criar conta agora.";
   if (tipoConta === "empresa" && faixa !== "18+")
     return "Conta de empresa só para quem tem 18 anos ou mais e pode falar pelo estabelecimento.";
   if (faixa === "14-17") {
     const caixa = document.getElementById("responsavel-ciencia");
     if (!estado.responsavel && !(caixa && caixa.checked))
-      return "Marca a caixa confirmando que tua mãe, teu pai ou teu responsável sabe e acompanha teu uso do aplicativo.";
+      return "Confirme que seu responsável sabe e acompanha seu uso.";
   }
   return "";
 }
@@ -923,10 +923,10 @@ function encerrarSessaoLocal() {
 function mensagemLimite(e) {
   const d = (e && e.detalhe) || "";
   if (d.includes("limite_denuncias_hora")) return "Muitas denúncias em pouco tempo. Espera um pouco e tenta de novo — em risco imediato, liga 190 ou Disque 100.";
-  if (d.includes("limite_denuncias_dia")) return "Atingiste o limite de denúncias de hoje. Em risco imediato, liga 190 ou Disque 100.";
+  if (d.includes("limite_denuncias_dia")) return "Limite diário de denúncias atingido. Risco imediato: 190 ou Disque 100.";
   if (d.includes("limite_interesses")) return "Muitas marcações em pouco tempo. Espera um instante e tenta de novo.";
-  if (d.includes("limite_roles_dia")) return "Atingiste o limite de rolês/anúncios de hoje. Tenta de novo amanhã.";
-  if (d.includes("limite_empresas_dia")) return "Atingiste o limite de empresas de hoje. Tenta de novo amanhã.";
+  if (d.includes("limite_roles_dia")) return "Limite diário de anúncios atingido. Tente amanhã.";
+  if (d.includes("limite_empresas_dia")) return "Limite diário de empresas atingido. Tente amanhã.";
   return "";
 }
 async function chamarBackend(caminho, opcoes) {
@@ -996,7 +996,7 @@ async function entrarComGoogle() {
     });
     window.location.assign(BACKEND.url + "/auth/v1/authorize?" + parametros.toString());
   } catch (e) {
-    if (msg) msg.textContent = "Não consegui iniciar o login com Google neste aparelho. Tenta de novo.";
+    if (msg) msg.textContent = "Não foi possível iniciar o login com Google. Tente novamente.";
   }
 }
 async function trocarCodigoPorSessao(codigo) {
@@ -1122,9 +1122,9 @@ const SECOES_ADMIN = [
     ).join("") },
   { id: "admin-conteudo", nome: "conteúdo",
     caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
-    vazio: "Nenhum rolê ou evento no servidor ainda.",
+    vazio: "Nenhum encontro ou evento no servidor ainda.",
     desenhar: eventos => eventos.map(ev =>
-      itemAdmin(ev.title || "Rolê sem título",
+      itemAdmin(ev.title || "Encontro sem título",
         [TIPOS[ev.category] || ev.category, PERIODOS[ev.period] || ev.period,
          ev.location_text, ev.status].filter(Boolean).join(" · "),
         ev.status === "removed" ? "" : botaoAdmin("evento-remover", ev.id, "Remover"))
@@ -1154,18 +1154,18 @@ async function carregarAdmin() {
         falhas.push(secao.nome);
         elemento.innerHTML = "<p class='meta'>" + escapar(
           resultado.status === "rejected" && tabelaAusente(resultado.reason)
-            ? "Esta lista ainda está sendo preparada no servidor. Tenta atualizar em alguns minutos."
-            : "Não consegui carregar esta lista agora. Tenta atualizar; as outras listas não são afetadas."
+            ? "Lista em preparação. Tente em alguns minutos."
+            : "Não foi possível carregar esta lista. Tente atualizar."
         ) + "</p>";
       }
     });
     if (msg) {
       if (!falhas.length) msg.textContent = "Listas atualizadas do servidor.";
       else if (falhas.length === SECOES_ADMIN.length)
-        msg.textContent = "Não consegui carregar as listas agora. Confere tua conexão e tenta atualizar.";
+        msg.textContent = "Não foi possível carregar as listas. Verifique sua conexão.";
       else
         msg.textContent = "Atualizei o que deu certo, mas a lista de " +
-          falhas.join(", ") + " não carregou desta vez. Tenta atualizar de novo.";
+          falhas.join(", ") + " não carregou. Tente novamente.";
     }
   } finally {
     carregandoAdmin = false;
@@ -1182,7 +1182,7 @@ const ACOES_ADMIN = {
   "empresa-recusar": { rpc: "admin_review_business", corpo: id => ({ p_business: id, p_status: "rejected" }),
     confirmar: "Recusar esta empresa?" },
   "evento-remover": { rpc: "admin_remove_event", corpo: id => ({ p_event: id, p_reason: null }),
-    confirmar: "Remover este rolê/evento do aplicativo?" },
+    confirmar: "Remover este encontro/evento do aplicativo?" },
   "denuncia-resolver": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "resolved" }),
     confirmar: "Marcar esta denúncia como resolvida?" },
   "denuncia-descartar": { rpc: "admin_review_report", corpo: id => ({ p_report: id, p_status: "dismissed" }),
@@ -1205,14 +1205,14 @@ document.addEventListener("click", async evento => {
     if (msg) msg.textContent = "Feito. A ação ficou registrada no servidor.";
     await carregarAdmin();
   } catch (e) {
-    if (msg) msg.textContent = "O servidor não aceitou a ação. Confere se tua conta continua como administrador e tenta de novo.";
+    if (msg) msg.textContent = "Ação não aceita pelo servidor. Verifique sua conta de administrador.";
     botao.disabled = false;
   }
 });
 
 
 /* --- Dados reais do servidor (leitura pública + interesse de logado) ---
-   Rolês publicados, estabelecimentos aprovados e lugares publicados são
+   Encontros publicados, estabelecimentos aprovados e lugares publicados são
    lidos com a chave pública; as regras do servidor (RLS) decidem o que
    aparece. Sem dado real ou sem conexão, a tela mantém os exemplos
    rotulados — nunca finge que exemplo é real. Classificação etária: usa
@@ -1375,7 +1375,7 @@ async function carregarMinhasMarcasReais() {
 async function marcarInteresseReal(alvo, id, marca) {
   const msg = document.getElementById("login-msg");
   if (!sessaoAtual || !sessaoAtual.user.id) {
-    if (msg) msg.textContent = "Para marcar “Vou ir” ou “Tenho interesse” num rolê real, entra com Google na seção Conta.";
+    if (msg) msg.textContent = "Entre com Google em Conta para marcar presença.";
     document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
     return;
   }
@@ -1417,7 +1417,7 @@ async function marcarInteresseReal(alvo, id, marca) {
     desenharTudo();
   } catch (e) {
     if (msg) msg.textContent = mensagemLimite(e) ||
-      "O servidor não aceitou a marcação agora. Confere tua conexão e tenta de novo.";
+      "Marcação não aceita. Verifique sua conexão.";
   }
 }
 async function sincronizarFaixaNoPerfil() {

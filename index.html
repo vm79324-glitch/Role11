@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Bora, Uruguaiana!">
-<meta name="description" content="Bora, Uruguaiana! O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS, organizados por dia, noite e madrugada.">
+<meta name="description" content="Bora, Uruguaiana! Encontros, estabelecimentos e pontos turísticos de Uruguaiana/RS.">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https://obzwcqaqhpinawgcojpb.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <title>Bora, Uruguaiana!</title>
@@ -21,9 +21,8 @@
 <header class="topo">
   <p class="marca">Bora, Uruguaiana!</p>
   <h1>Uruguaiana</h1>
-  <p class="frase">Do mate na beira do rio à rima na praça: a cidade inteira, em um rolê só.</p>
   <nav class="atalhos" aria-label="Ir para uma seção">
-    <a href="#roles">Rolês</a>
+    <a href="#roles">Encontros</a>
     <a href="#estabelecimentos">Estabelecimentos</a>
     <a href="#turismo">Pontos turísticos</a>
     <a href="#anunciar">Anunciar</a>
@@ -33,7 +32,7 @@
 <main>
   <section id="sobre" aria-labelledby="titulo-sobre">
     <h2 id="titulo-sobre">Sobre o aplicativo</h2>
-    <p>Um app da cidade para descobrir o que está acontecendo em Uruguaiana/RS: rolês e eventos, estabelecimentos com horário de funcionamento e pontos turísticos — tudo separado por <strong>dia</strong>, <strong>noite</strong> e <strong>madrugada</strong>, sem chat em grupo.</p>
+    <p>Encontros, estabelecimentos e pontos turísticos de Uruguaiana/RS, por <strong>dia</strong>, <strong>noite</strong> e <strong>madrugada</strong>. Sem chat em grupo.</p>
     <ul class="tipos">
       <li class="cat-esporte">Esporte</li>
       <li class="cat-jovens">Jovens</li>
@@ -43,8 +42,8 @@
       <li class="cat-natureza">Natureza</li>
       <li class="cat-noite">Comida e noite</li>
     </ul>
-    <p><span class="etiqueta idade-14">14+</span> <strong>Idade mínima: 14 anos.</strong> Quem tem 14 a 17 anos usa com ciência da mãe, do pai ou do responsável, e não vê rolês nem lugares classificados 16+ ou 18+ (bebida, noite adulta e madrugada).</p>
-    <p class="aviso">Versão inicial em construção: quando houver rolê, estabelecimento ou lugar <strong>real publicado no servidor</strong>, ele aparece com contagem real; enquanto não houver, a tela mostra <strong>exemplos rotulados</strong> de como vai funcionar.</p>
+    <p><span class="etiqueta idade-14">14+</span> <strong>Idade mínima: 14 anos.</strong> De 14 a 17 anos: uso com ciência do responsável e sem conteúdo 16+/18+.</p>
+    <p class="aviso">Conteúdo real aparece com contagem real. Sem conteúdo real, a tela mostra <strong>exemplos rotulados</strong>.</p>
   </section>
 
 
@@ -57,13 +56,13 @@
     <div class="acoes">
       <button type="button" id="instalar-botao" class="botao-principal" hidden>Instalar o aplicativo</button>
     </div>
-    <p class="aviso">Funciona no iPhone, no Android e no computador, direto pelo navegador — sem loja e sem custo. Depois de instalar, o ícone fica na tela inicial.</p>
+    <p class="aviso">Funciona no iPhone, Android e computador. Sem loja e sem custo.</p>
   </section>
 
   <section id="buscar" aria-labelledby="titulo-buscar">
     <h2 id="titulo-buscar">Buscar na cidade</h2>
-    <p>Procura em rolês, estabelecimentos, pontos turísticos e arredores ao mesmo tempo. Pode digitar sem acento: “praca”, “cafe”, “rimas”.</p>
-    <label> O que tu procura?
+    <p>Busque encontros, estabelecimentos e pontos turísticos. Sem acento também funciona.</p>
+    <label> O que você procura?
       <input type="search" id="campo-busca" placeholder="Ex.: café, praça, padaria, rimas…" autocomplete="off" maxlength="60">
     </label>
     <div class="acoes">
@@ -74,7 +73,7 @@
   </section>
 
   <section id="roles" aria-labelledby="titulo-roles">
-    <h2 id="titulo-roles">Rolês e eventos</h2>
+    <h2 id="titulo-roles">Encontros e eventos</h2>
     <div class="filtros" role="group" aria-label="Filtrar por período">
       <button type="button" class="filtro-periodo ativo" data-periodo="todos">Todos</button>
       <button type="button" class="filtro-periodo" data-periodo="dia">Dia</button>
@@ -91,15 +90,15 @@
       <button type="button" class="filtro-tipo" data-tipo="natureza">Natureza</button>
       <button type="button" class="filtro-tipo" data-tipo="noite">Comida e noite</button>
     </div>
-    <p class="aviso">Cada rolê mostra a classificação: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong> ou <strong>18+</strong>. Sem faixa etária declarada, o aplicativo esconde 16+ e 18+ por proteção.</p>
+    <p class="aviso">Classificação: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong> ou <strong>18+</strong>. Sem faixa declarada, 16+ e 18+ ficam ocultos.</p>
     <div id="lista-roles"></div>
     <p id="roles-fonte" class="aviso" role="status"></p>
-    <p id="roles-vazio" class="aviso" hidden>Nenhum rolê neste filtro. Tenta outro período ou tipo.</p>
+    <p id="roles-vazio" class="aviso" hidden>Nenhum encontro neste filtro.</p>
   </section>
 
   <section id="estabelecimentos" aria-labelledby="titulo-estabelecimentos">
     <h2 id="titulo-estabelecimentos">Estabelecimentos</h2>
-    <p id="estab-fonte" class="aviso" role="status">Exemplos de como cada estabelecimento vai aparecer, com horário de funcionamento. Os lugares reais entram depois da confirmação de cada empresa.</p>
+    <p id="estab-fonte" class="aviso" role="status">Estabelecimentos com horário de funcionamento.</p>
     <div class="filtros" role="group" aria-label="Filtrar estabelecimentos">
       <button type="button" id="filtro-abertos" aria-pressed="false">Só abertos agora</button>
     </div>
@@ -109,7 +108,7 @@
     <div id="estab-noite" class="grade"></div>
     <h3 class="periodo periodo-madrugada" id="estab-titulo-madrugada">De madrugada</h3>
     <div id="estab-madrugada" class="grade"></div>
-    <p id="estab-vazio" class="aviso" hidden>Nenhum estabelecimento neste filtro. Limpa a busca ou desliga “Só abertos agora”.</p>
+    <p id="estab-vazio" class="aviso" hidden>Nenhum estabelecimento neste filtro.</p>
   </section>
 
   <section id="turismo" aria-labelledby="titulo-turismo">
@@ -120,22 +119,22 @@
   </section>
 
   <section id="arredores" aria-labelledby="titulo-arredores">
-    <h2 id="titulo-arredores">Arredores — vale a estrada</h2>
+    <h2 id="titulo-arredores">Arredores</h2>
     <div id="lista-arredores" class="grade"></div>
     <p id="arredores-vazio" class="aviso" hidden>Nenhum lugar dos arredores nesta busca.</p>
   </section>
 
   <section id="mapa" aria-labelledby="titulo-mapa">
     <h2 id="titulo-mapa">Mapa da cidade</h2>
-    <p>Enquanto o mapa dentro do aplicativo não fica pronto, dá para abrir Uruguaiana no mapa aberto:</p>
+    <p>Abra Uruguaiana no mapa:</p>
     <p><a class="botao-link" href="https://www.openstreetmap.org/search?query=Uruguaiana%2C%20RS" target="_blank" rel="noopener noreferrer">Abrir o mapa de Uruguaiana</a></p>
   </section>
 
   <section id="anunciar" aria-labelledby="titulo-anunciar">
-    <h2 id="titulo-anunciar">Anunciar um rolê ou evento</h2>
-    <p>Anunciar custa <strong>R$ 5</strong>. Empresas têm mensalidade com desconto para manter o estabelecimento na plataforma, com os horários sempre atualizados.</p>
+    <h2 id="titulo-anunciar">Anunciar um encontro ou evento</h2>
+    <p>Anúncio: <strong>R$ 5</strong>. Empresas: mensalidade com desconto.</p>
     <form id="form-anuncio" autocomplete="off">
-      <label>Nome do rolê ou evento
+      <label>Nome do encontro ou evento
         <input name="titulo" required minlength="3" maxlength="80" placeholder="Ex.: Encontro de rimas na praça">
       </label>
       <label>Período
@@ -162,7 +161,7 @@
       <label>Horário
         <input name="horario" required minlength="3" maxlength="30" placeholder="Ex.: sábado, 19h">
       </label>
-      <label>Classificação etária do rolê
+      <label>Classificação etária do encontro
         <select name="idade">
           <option value="0">Livre</option>
           <option value="14" selected>14+</option>
@@ -172,32 +171,32 @@
       </label>
       <label class="check"><input type="checkbox" name="bebida"> Vai ter bebida alcoólica (classifica como 18+)</label>
       <button type="submit" class="botao-principal">Publicar anúncio — R$ 5</button>
-      <p class="aviso">Quem tem 14 a 17 anos não anuncia rolê 16+/18+, de madrugada ou com bebida. Demonstração: nenhum pagamento é cobrado nesta versão e nenhum Pix é pedido aqui. O anúncio de exemplo aparece na lista de rolês só neste aparelho. Não coloque telefone, endereço de casa, documento ou link no anúncio.</p>
+      <p class="aviso">De 14 a 17 anos: sem anúncio 16+/18+, de madrugada ou com bebida. Demonstração: sem cobrança e sem Pix. Não informe telefone, documento ou link.</p>
       <p id="anuncio-msg" role="status"></p>
     </form>
   </section>
 
   <section id="conta" aria-labelledby="titulo-conta">
     <h2 id="titulo-conta">Conta</h2>
-    <p>Tu é pessoa física ou empresa?</p>
+    <p>Você é pessoa física ou empresa?</p>
     <div class="filtros" role="group" aria-label="Tipo de conta">
       <button type="button" class="filtro-conta ativo" data-conta="pf">Pessoa física</button>
       <button type="button" class="filtro-conta" data-conta="empresa">Empresa</button>
     </div>
     <fieldset class="idade-campo">
-      <legend>Tua faixa etária (obrigatório para criar conta)</legend>
-      <p class="meta">O aplicativo é para <strong>14 anos ou mais</strong>. Não pedimos tua data de nascimento: só a faixa, para proteger menores e esconder conteúdo 16+/18+ de quem tem 14 a 17 anos.</p>
+      <legend>Sua faixa etária (obrigatório)</legend>
+      <p class="meta">Somente <strong>14 anos ou mais</strong>. Informe apenas a faixa etária, não a data de nascimento.</p>
       <label class="check"><input type="radio" name="faixa-etaria" value="menor14"> Tenho menos de 14 anos</label>
       <label class="check"><input type="radio" name="faixa-etaria" value="14-17"> Tenho de 14 a 17 anos</label>
       <label class="check"><input type="radio" name="faixa-etaria" value="18+"> Tenho 18 anos ou mais</label>
       <div id="responsavel-caixa" hidden>
-        <label class="check"><input type="checkbox" id="responsavel-ciencia"> Minha mãe, meu pai ou meu responsável sabe e acompanha meu uso do aplicativo.</label>
+        <label class="check"><input type="checkbox" id="responsavel-ciencia"> Meu responsável sabe e acompanha meu uso.</label>
       </div>
       <p id="idade-msg" role="status"></p>
     </fieldset>
     <div class="cartao">
       <h3>Entrar com Google</h3>
-      <p class="meta">Entra com tua conta Google, sem criar senha nova para o aplicativo. Antes de entrar, escolhe acima se a conta é de pessoa física ou empresa e declara tua faixa etária. Conta de empresa só para quem tem 18 anos ou mais e pode falar pelo estabelecimento.</p>
+      <p class="meta">Entre com sua conta Google. Antes, escolha o tipo de conta e declare sua faixa etária. Empresa: somente 18+.</p>
       <div id="sessao-google" hidden>
         <p><strong id="sessao-nome"></strong></p>
         <p class="meta" id="sessao-email"></p>
@@ -205,11 +204,11 @@
         <button type="button" id="logout-google" class="botao-secundario">Sair da conta</button>
       </div>
       <button type="button" id="login-google" class="botao-google" disabled>Continuar com Google — conferindo o servidor…</button>
-      <p class="aviso">Ao continuar, tu concorda com os <a href="termos.html">Termos e regras</a> e com a <a href="privacidade.html">Política de privacidade</a>.</p>
+      <p class="aviso">Ao continuar, você concorda com os <a href="termos.html">Termos e regras</a> e com a <a href="privacidade.html">Política de privacidade</a>.</p>
       <p id="login-msg" role="status"></p>
     </div>
     <form id="form-conta">
-      <label id="rotulo-nome">Teu nome ou apelido
+      <label id="rotulo-nome">Seu nome ou apelido
         <input name="nome" required minlength="2" maxlength="60" autocomplete="name">
       </label>
       <label>E-mail
@@ -228,27 +227,27 @@
         <label>Crédito da foto (quem fotografou)
           <input name="foto-credito" maxlength="100" placeholder="Ex.: foto enviada pelo estabelecimento">
         </label>
-        <label class="check"><input type="checkbox" name="foto-autorizada"> Sou do estabelecimento (ou tenho autorização de quem fotografou) e autorizo mostrar esta foto no aplicativo, com o crédito acima. A foto passa por revisão antes de aparecer.</label>
+        <label class="check"><input type="checkbox" name="foto-autorizada"> Tenho autorização para publicar esta foto, com o crédito acima. A foto será revisada.</label>
       </div>
       <button type="submit" class="botao-principal">Salvar neste aparelho</button>
-      <p class="aviso">Este formulário continua sendo demonstração local: nada dele é enviado ao servidor, o e-mail não fica guardado e nenhuma senha ou documento é pedido aqui. A conta de verdade é a entrada com Google acima.</p>
+      <p class="aviso">Demonstração local: nada é enviado ao servidor. A conta oficial é o acesso com Google.</p>
       <p id="conta-msg" role="status"></p>
     </form>
   </section>
 
   <section id="privacidade" aria-labelledby="titulo-privacidade">
     <h2 id="titulo-privacidade">Privacidade e segurança</h2>
-    <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Se tu entrar com Google, o servidor recebe teu nome e e-mail da conta Google para criar tua conta no aplicativo, e a sessão fica guardada neste aparelho para tu não precisar entrar toda hora; usa “Sair da conta” para encerrá-la. As marcações “Vou ir”/“Tenho interesse” em exemplos ficam só neste aparelho; em rolê ou lugar real, com login, a marcação é gravada no servidor para a contagem ser verdadeira. Os anúncios de exemplo e o nome do formulário local ficam só neste aparelho.</p>
-    <p>Se alguém pedir senha, código ou Pix em nome do Bora, Uruguaiana!, desconfia: nesta etapa isso não faz parte do aplicativo.</p>
-    <p><strong>Proteção de adolescentes:</strong> o aplicativo não tem chat nem contato privado entre adultos e menores. Ninguém pode usar o aplicativo para aliciar menor, pedir foto, marcar encontro escondido ou oferecer bebida ou droga a menor de 18 anos. Denúncia envolvendo menor é prioridade máxima na moderação.</p>
-    <p>Lê com calma: <a href="privacidade.html">Política de privacidade</a> · <a href="termos.html">Termos e regras</a></p>
-    <p><strong>Teus dados são teus:</strong> o botão abaixo baixa um arquivo com os dados guardados neste aparelho e, se tu estiver logado com Google, pede ao servidor os dados da tua conta (perfil, marcações em rolês e lugares reais, denúncias que tu enviou e cadastro de empresa, se houver). Senha e código nunca entram nesse arquivo — guarda ele com cuidado e não compartilha com ninguém.</p>
+    <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Com Google, o servidor recebe nome e e-mail para criar a conta. Marcações em exemplos ficam no aparelho; em conteúdo real, ficam no servidor para a contagem.</p>
+    <p>Se pedirem senha, código ou Pix em nome do aplicativo, desconfie.</p>
+    <p><strong>Proteção de adolescentes:</strong> sem chat e sem contato privado entre adultos e menores. Denúncia envolvendo menor é prioridade máxima.</p>
+    <p>Leia: <a href="privacidade.html">Política de privacidade</a> · <a href="termos.html">Termos e regras</a></p>
+    <p><strong>Seus dados:</strong> baixe uma cópia dos dados do aparelho e, com login Google, da conta. Senha e código nunca entram no arquivo.</p>
     <div class="acoes">
       <button type="button" id="baixar-dados" class="botao-secundario">Baixar meus dados</button>
       <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
       <button type="button" id="apagar-conta" class="botao-secundario botao-perigo">Apagar minha conta</button>
     </div>
-    <p class="aviso">“Apagar minha conta” apaga a conta no servidor de verdade (precisa estar logado com Google). Antes, se quiseres, baixa teus dados no botão acima.</p>
+    <p class="aviso">“Apagar minha conta” exclui a conta do servidor. Baixe seus dados antes, se desejar.</p>
     <p id="privacidade-msg" role="status"></p>
   </section>
 
@@ -258,7 +257,7 @@
        servidor em cada ação. -->
   <section id="admin" aria-labelledby="titulo-admin" hidden>
     <h2 id="titulo-admin">Administrador</h2>
-    <p class="aviso">Área do dono do aplicativo. O servidor confirmou que esta conta é a de administrador; cada ação abaixo é conferida de novo no servidor e fica registrada.</p>
+    <p class="aviso">Área do administrador. Cada ação é conferida no servidor e registrada.</p>
     <button type="button" id="admin-atualizar" class="botao-secundario">Atualizar listas</button>
     <div class="grade">
       <article class="cartao">
@@ -268,7 +267,7 @@
       </article>
       <article class="cartao">
         <h3>Denúncias</h3>
-        <p class="meta">Golpe, rolê falso, abuso e conteúdo ilegal para revisar.</p>
+        <p class="meta">Golpe, encontro falso, abuso e conteúdo ilegal para revisar.</p>
         <div id="admin-denuncias"></div>
       </article>
       <article class="cartao">
@@ -278,7 +277,7 @@
       </article>
       <article class="cartao">
         <h3>Conteúdo</h3>
-        <p class="meta">Remover rolê ou evento que não deveria estar no ar.</p>
+        <p class="meta">Remover encontro ou evento que não deveria estar no ar.</p>
         <div id="admin-conteudo"></div>
       </article>
     </div>
@@ -289,12 +288,12 @@
 <dialog id="dialogo-denuncia" aria-labelledby="titulo-denuncia">
   <h2 id="titulo-denuncia">Denunciar</h2>
   <p id="denuncia-alvo" class="meta"></p>
-  <p class="aviso">A denúncia vai só para a administração do aplicativo, sem teu nome para a pessoa denunciada. Não coloca senha, documento, telefone nem endereço de casa de ninguém aqui. Em risco imediato, liga <strong>190</strong> (polícia) ou <strong>Disque 100</strong>. Denúncia envolvendo menor de 18 anos é prioridade máxima.</p>
+  <p class="aviso">A denúncia vai apenas à administração, sem seu nome para a pessoa denunciada. Não informe dados pessoais. Risco imediato: <strong>190</strong> ou <strong>Disque 100</strong>. Menor de 18 anos: prioridade máxima.</p>
   <form id="form-denuncia" autocomplete="off">
     <label>Motivo
       <select name="motivo" required>
         <option value="golpe">Golpe ou cobrança falsa</option>
-        <option value="falso">Rolê, lugar ou informação falsa</option>
+        <option value="falso">Encontro, lugar ou informação falsa</option>
         <option value="abuso_menor">Risco ou abuso envolvendo menor de 18 anos</option>
         <option value="dado_pessoal">Dado pessoal de alguém exposto</option>
         <option value="horario_errado">Horário, endereço ou telefone errado</option>
@@ -302,7 +301,7 @@
       </select>
     </label>
     <label>Detalhes (opcional, até 500 caracteres)
-      <textarea name="detalhes" maxlength="500" rows="4" placeholder="Conta o que aconteceu, sem dados pessoais de ninguém."></textarea>
+      <textarea name="detalhes" maxlength="500" rows="4" placeholder="Descreva o ocorrido, sem dados pessoais."></textarea>
     </label>
     <div class="acoes">
       <button type="button" id="denuncia-cancelar" class="botao-secundario">Cancelar</button>
@@ -314,9 +313,9 @@
 
 <dialog id="dialogo-apagar-conta" aria-labelledby="titulo-apagar-conta">
   <h2 id="titulo-apagar-conta">Apagar minha conta</h2>
-  <p class="aviso"><strong>Isso não tem volta.</strong> Some do servidor: teu perfil, marcações “Vou ir”/“Tenho interesse”, favoritos, avaliações, empresas e anúncios/rolês criados por ti e tua conta de login no aplicativo. Denúncias que tu enviou ficam guardadas <strong>sem teu nome</strong>, só para segurança e moderação. Tua conta Google em si não é apagada — só a conta aqui no Bora, Uruguaiana!.</p>
+  <p class="aviso"><strong>Isso não tem volta.</strong> Serão apagados perfil, marcações, favoritos, avaliações, empresas, anúncios e a conta no aplicativo. Denúncias ficam sem seu nome, por segurança. Sua conta Google não é apagada.</p>
   <form id="form-apagar-conta" autocomplete="off">
-    <label>Para confirmar, digita <strong>APAGAR</strong>
+    <label>Para confirmar, digite <strong>APAGAR</strong>
       <input name="confirmacao" maxlength="10" autocapitalize="characters" placeholder="APAGAR">
     </label>
     <div class="acoes">
