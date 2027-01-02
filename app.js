@@ -50,7 +50,7 @@ const ROLES_EXEMPLO = [
 ];
 
 /* Estabelecimentos REAIS de Uruguaiana, conferidos na fonte oficial de
-   turismo da Prefeitura em 31/12/2026 (endereço, telefone e horário).
+   turismo da Prefeitura em 31/12/2026 e reconferidos em 01/01/2027 (endereço, telefone e horário).
    Foto de fachada: nenhuma foto do Google Maps/Street View é copiada —
    o card mostra espaço elegante + botão "Ver no Google Maps" (rota e
    fotos lá), até o dono enviar/autorizar foto própria com crédito.
@@ -58,7 +58,7 @@ const ROLES_EXEMPLO = [
    fecha > 1440 = madrugada do dia seguinte; fecha null = só abertura
    conhecida na fonte (não inventamos o fechamento). */
 const FONTE_TURISMO = "Turismo de Uruguaiana (Prefeitura)";
-const CONFERIDO_EM = "31/12/2026";
+const CONFERIDO_EM = "01/01/2027";
 function faixa(dias, abre, fecha) { return dias.map(d => [d, abre, fecha]); }
 const TODOS_DIAS = [0, 1, 2, 3, 4, 5, 6];
 const ESTABELECIMENTOS_REAIS = [
@@ -409,7 +409,14 @@ function desenharRoles() {
 function desenharEstabelecimentos() {
   const doServidor = Array.isArray(dadosReais.estabelecimentos) && dadosReais.estabelecimentos.length
     ? dadosReais.estabelecimentos : null;
-  const lista = doServidor || ESTABELECIMENTOS_REAIS;
+  /* Servidor manda; a lista local conferida só completa o que o servidor
+     não entregou (ex.: bares 18+ ocultos para visitante sem faixa no
+     servidor), sem duplicar card: a chave é o nome normalizado. */
+  const lista = doServidor
+    ? doServidor.concat(ESTABELECIMENTOS_REAIS.filter(local =>
+        !doServidor.some(servidor =>
+          normalizarBusca(servidor.nome) === normalizarBusca(local.nome))))
+    : ESTABELECIMENTOS_REAIS;
   avisoFonte("estab-fonte", doServidor
     ? "Estabelecimentos reais aprovados no servidor."
     : "Estabelecimentos reais de Uruguaiana, conferidos em " + CONFERIDO_EM +
@@ -1191,6 +1198,7 @@ async function carregarDadosReais() {
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
     ]),
     lerTabelaReal([
+      "/rest/v1/businesses?select=id,name,category,categoria_rotulo,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,periodo,horarios,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status&status=eq.approved&order=name.asc&limit=100"
     ]),
@@ -1223,15 +1231,23 @@ async function carregarDadosReais() {
   }
   if (empresas.status === "fulfilled") {
     const rotulos = { comercio: "Comércio", alimentacao: "Alimentação", bar_noite: "Bar e noite",
-      servicos: "Serviços", cultura: "Cultura", turismo: "Turismo", outro: "Estabelecimento" };
+      gastronomia: "Gastronomia", lazer: "Bar e noite", servicos: "Serviços",
+      cultura: "Cultura", turismo: "Turismo", outro: "Estabelecimento" };
     dadosReais.estabelecimentos = empresas.value.map(linha => {
       const nome = textoLimpo(String(linha.name || ""), 80);
       if (nome.length < 2) return null;
-      const bar = linha.category === "bar_noite";
+      const bar = linha.category === "bar_noite" || linha.category === "lazer";
+      const horarios = Array.isArray(linha.horarios)
+        ? linha.horarios.filter(h => Array.isArray(h) && h.length === 3 &&
+            Number.isInteger(h[0]) && h[0] >= 0 && h[0] <= 6 &&
+            Number.isFinite(h[1]) && (h[2] === null || Number.isFinite(h[2])))
+        : [];
       return { id: idRealSeguro(String(linha.id || "")) || slugDenuncia(nome),
-        nome, periodo: linha.periodo === "madrugada" ? "madrugada" : (bar ? "noite" : "dia"),
+        nome, periodo: PERIODOS[linha.periodo] ? linha.periodo : (bar ? "noite" : "dia"),
+        horarios,
         idade: idadeDoServidor(linha, bar ? 18 : 0),
-        categoria: rotulos[linha.category] || "Estabelecimento",
+        categoria: textoLimpo(String(linha.categoria_rotulo || ""), 60) ||
+          rotulos[linha.category] || "Estabelecimento",
         detalhe: textoLimpo(String(linha.description || rotulos[linha.category] || "Estabelecimento"), 160),
         endereco: textoLimpo(String(linha.address_text || ""), 140) +
           (linha.neighborhood ? " — " + textoLimpo(String(linha.neighborhood), 60) : ""),
