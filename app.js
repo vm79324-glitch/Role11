@@ -651,6 +651,77 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
     "Pronto: marcações, anúncios de exemplo, nome salvo e sessão foram apagados deste aparelho.";
 });
 
+/* Baixar meus dados (acesso/portabilidade, LGPD): gera um arquivo JSON com
+   o que está neste aparelho e, logado com Google, com os dados da conta no
+   servidor (função export_my_data, SQL 09). Senha, código e token de sessão
+   nunca entram no arquivo. Se a função do servidor ainda não estiver
+   ativa, o arquivo diz isso com todas as letras — nada é inventado. */
+async function baixarMeusDados() {
+  const botao = document.getElementById("baixar-dados");
+  const msg = document.getElementById("privacidade-msg");
+  const copiaLocal = estadoSeguro(estado);
+  const arquivo = {
+    aplicativo: "Bora, Uruguaiana!",
+    gerado_em: new Date().toISOString(),
+    aviso: "Arquivo com os teus dados no Bora, Uruguaiana!. Guarda com cuidado e não compartilha: ele pode conter teu nome e e-mail. Senha e código nunca entram aqui.",
+    neste_aparelho: {
+      faixa_etaria_declarada: copiaLocal.faixa,
+      ciencia_do_responsavel: copiaLocal.responsavel,
+      formulario_local: copiaLocal.conta,
+      marcas_em_exemplos: copiaLocal.marcas,
+      anuncios_de_exemplo: copiaLocal.anuncios
+    },
+    conta_google: sessaoAtual && sessaoAtual.user
+      ? { nome: sessaoAtual.user.nome, email: sessaoAtual.user.email }
+      : null,
+    servidor: null
+  };
+  let textoMsg;
+  if (!sessaoAtual || !sessaoAtual.user.id) {
+    arquivo.servidor = {
+      status: "sem_login",
+      explicacao: "Tu não estava logado com Google ao baixar, então este arquivo traz só os dados deste aparelho. Entra com Google e baixa de novo para incluir os dados da conta no servidor."
+    };
+    textoMsg = "Arquivo baixado com os dados deste aparelho. Para incluir os dados da conta no servidor, entra com Google e baixa de novo.";
+  } else {
+    if (botao) botao.disabled = true;
+    try {
+      await renovarSessaoSePreciso();
+      const dadosServidor = await chamarBackend("/rest/v1/rpc/export_my_data", {
+        metodo: "POST", autenticado: true, corpo: {}
+      });
+      arquivo.servidor = { status: "incluido", dados: dadosServidor };
+      textoMsg = "Arquivo baixado com os dados deste aparelho e da tua conta no servidor. Guarda ele com cuidado.";
+    } catch (e) {
+      const preparando = tabelaAusente(e) || e.status === 404;
+      arquivo.servidor = {
+        status: preparando ? "ainda_sendo_preparado" : "nao_consegui_agora",
+        explicacao: preparando
+          ? "A exportação dos dados do servidor ainda está sendo ativada. Este arquivo traz os dados deste aparelho e o nome/e-mail da conta; baixa de novo em alguns dias para incluir o restante."
+          : "Não consegui falar com o servidor agora, então este arquivo traz só os dados deste aparelho e o nome/e-mail da conta. Tenta de novo com conexão."
+      };
+      textoMsg = preparando
+        ? "Arquivo baixado com os dados deste aparelho. A parte do servidor ainda está sendo ativada — baixa de novo em alguns dias para incluir tudo."
+        : "Arquivo baixado com os dados deste aparelho, mas o servidor não respondeu agora. Tenta de novo com conexão para incluir os dados da conta.";
+    } finally {
+      if (botao) botao.disabled = false;
+    }
+  }
+  const blob = new Blob([JSON.stringify(arquivo, null, 2)],
+    { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "meus-dados-bora-uruguaiana.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  if (msg) msg.textContent = textoMsg;
+}
+const botaoBaixarDados = document.getElementById("baixar-dados");
+if (botaoBaixarDados) botaoBaixarDados.addEventListener("click", baixarMeusDados);
+
 /* --- Faixa etária: idade mínima 14 anos ---
    Só a faixa é guardada neste aparelho (14-17 ou 18+), nunca a data de
    nascimento. Menor de 14 não cria conta. Adolescente (14-17) precisa da
