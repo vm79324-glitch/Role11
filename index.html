@@ -246,7 +246,9 @@
     <div class="acoes">
       <button type="button" id="baixar-dados" class="botao-secundario">Baixar meus dados</button>
       <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
+      <button type="button" id="apagar-conta" class="botao-secundario botao-perigo">Apagar minha conta</button>
     </div>
+    <p class="aviso">“Apagar minha conta” apaga a conta no servidor de verdade (precisa estar logado com Google). Antes, se quiseres, baixa teus dados no botão acima.</p>
     <p id="privacidade-msg" role="status"></p>
   </section>
 
@@ -307,6 +309,21 @@
       <button type="submit" id="denuncia-enviar" class="botao-principal">Enviar denúncia</button>
     </div>
     <p id="denuncia-msg" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="dialogo-apagar-conta" aria-labelledby="titulo-apagar-conta">
+  <h2 id="titulo-apagar-conta">Apagar minha conta</h2>
+  <p class="aviso"><strong>Isso não tem volta.</strong> Some do servidor: teu perfil, marcações “Vou ir”/“Tenho interesse”, favoritos, avaliações, empresas e anúncios/rolês criados por ti e tua conta de login no aplicativo. Denúncias que tu enviou ficam guardadas <strong>sem teu nome</strong>, só para segurança e moderação. Tua conta Google em si não é apagada — só a conta aqui no Bora, Uruguaiana!.</p>
+  <form id="form-apagar-conta" autocomplete="off">
+    <label>Para confirmar, digita <strong>APAGAR</strong>
+      <input name="confirmacao" maxlength="10" autocapitalize="characters" placeholder="APAGAR">
+    </label>
+    <div class="acoes">
+      <button type="button" id="apagar-conta-cancelar" class="botao-secundario">Cancelar</button>
+      <button type="submit" id="apagar-conta-confirmar" class="botao-secundario botao-perigo" disabled>Apagar minha conta para sempre</button>
+    </div>
+    <p id="apagar-conta-msg" role="status"></p>
   </form>
 </dialog>
 

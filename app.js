@@ -729,6 +729,62 @@ async function baixarMeusDados() {
 const botaoBaixarDados = document.getElementById("baixar-dados");
 if (botaoBaixarDados) botaoBaixarDados.addEventListener("click", baixarMeusDados);
 
+/* Apagar minha conta (LGPD): confirmação forte digitando APAGAR, chama
+   delete_my_account no servidor (SQL 14), que só apaga a própria conta
+   e recusa o administrador único. Depois encerra a sessão e limpa o
+   aparelho. Sem login, explica que precisa entrar com Google antes. */
+(function ligarApagarConta() {
+  const botao = document.getElementById("apagar-conta");
+  const dialogo = document.getElementById("dialogo-apagar-conta");
+  const form = document.getElementById("form-apagar-conta");
+  if (!botao || !dialogo || !form) return;
+  const campo = form.querySelector('input[name="confirmacao"]');
+  const confirmar = document.getElementById("apagar-conta-confirmar");
+  const msg = document.getElementById("apagar-conta-msg");
+  botao.addEventListener("click", () => {
+    const aviso = document.getElementById("privacidade-msg");
+    if (!sessaoAtual || !sessaoAtual.user.id) {
+      if (aviso) aviso.textContent =
+        "Para apagar a conta no servidor, entra com Google primeiro. Sem login, o botão “Apagar meus dados deste aparelho” limpa o que está só neste celular.";
+      return;
+    }
+    campo.value = "";
+    confirmar.disabled = true;
+    msg.textContent = "";
+    if (typeof dialogo.showModal === "function") dialogo.showModal();
+  });
+  campo.addEventListener("input", () => {
+    confirmar.disabled = campo.value.trim().toUpperCase() !== "APAGAR";
+  });
+  document.getElementById("apagar-conta-cancelar")
+    .addEventListener("click", () => dialogo.close());
+  form.addEventListener("submit", async evento => {
+    evento.preventDefault();
+    if (campo.value.trim().toUpperCase() !== "APAGAR") return;
+    confirmar.disabled = true;
+    msg.textContent = "Apagando tua conta no servidor…";
+    try {
+      await renovarSessaoSePreciso();
+      await chamarBackend("/rest/v1/rpc/delete_my_account", {
+        metodo: "POST", autenticado: true, corpo: {}
+      });
+    } catch (e) {
+      const texto = String((e && (e.detalhe || e.message)) || "");
+      msg.textContent = texto.includes("administrador_unico")
+        ? "Esta é a única conta administradora do aplicativo, então ela não pode ser apagada por aqui — o app ficaria sem dono."
+        : "Não consegui apagar agora. Confere a conexão, entra de novo com Google e tenta outra vez. Nada foi apagado nesta tentativa.";
+      confirmar.disabled = false;
+      return;
+    }
+    dialogo.close();
+    document.getElementById("apagar-dados").click();
+    const aviso = document.getElementById("privacidade-msg");
+    if (aviso) aviso.textContent =
+      "Conta apagada no servidor e dados limpos deste aparelho. Obrigado por ter usado o Bora, Uruguaiana!.";
+    if (typeof carregarDadosReais === "function") carregarDadosReais();
+  });
+})();
+
 /* --- Faixa etária: idade mínima 14 anos ---
    Só a faixa é guardada neste aparelho (14-17 ou 18+), nunca a data de
    nascimento. Menor de 14 não cria conta. Adolescente (14-17) precisa da
@@ -883,6 +939,7 @@ async function chamarBackend(caminho, opcoes) {
     const erro = new Error("backend-" + resposta.status);
     erro.status = resposta.status;
     erro.codigo = dados && (dados.code || dados.error_code || dados.error) ? String(dados.code || dados.error_code || dados.error) : "";
+    erro.detalhe = dados && dados.message ? String(dados.message) : "";
     throw erro;
   }
   return dados;

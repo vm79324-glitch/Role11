@@ -96,9 +96,10 @@ label.check input{width:1.15rem;height:1.15rem;margin-top:.15rem;flex:none}
 
 /* Denúncia pelo usuário. */
 .botao-denuncia{flex:0 1 auto !important;color:var(--suave) !important;font-size:.85rem;padding:.4rem .8rem !important}
-#dialogo-denuncia{background:#ffffff;box-shadow:var(--sombra);color:var(--texto);border:1px solid var(--borda);
+#dialogo-denuncia,#dialogo-apagar-conta{background:#ffffff;box-shadow:var(--sombra);color:var(--texto);border:1px solid var(--borda);
   border-radius:1rem;padding:1.2rem;max-width:min(92vw,28rem)}
-#dialogo-denuncia::backdrop{background:rgba(15,23,42,.45)}
+#dialogo-denuncia::backdrop,#dialogo-apagar-conta::backdrop{background:rgba(15,23,42,.45)}
+.botao-perigo{color:#b91c1c !important;border-color:#b91c1c !important}
 #dialogo-denuncia textarea{background:#ffffff;color:var(--texto);border:1px solid var(--borda);
   border-radius:.6rem;padding:.65rem .75rem;font:inherit;resize:vertical}
 
