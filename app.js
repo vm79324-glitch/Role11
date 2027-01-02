@@ -1344,6 +1344,25 @@ const SECOES_ADMIN = [
         ev.status === "removed" ? "" : botaoAdmin("evento-remover", ev.id, "Remover"))
     ).join("") }
 ];
+const RESUMO_ADMIN = [
+  ["usuarios", "Usuários"], ["encontros_publicados", "Encontros publicados"],
+  ["empresas_ocultas", "Empresas ocultas"], ["empresas_ativas", "Empresas ativas"],
+  ["empresas_pendentes", "Empresas pendentes"],
+  ["denuncias_abertas", "Denúncias abertas"],
+  ["denuncias_prioritarias", "Denúncias prioritárias"],
+  ["favoritos", "Favoritos"], ["interesses", "Interesses marcados"]
+];
+function desenharResumoAdmin(resumo) {
+  const elemento = document.getElementById("admin-resumo");
+  if (!elemento) return;
+  if (!resumo || typeof resumo !== "object") {
+    elemento.innerHTML = "<p class='meta'>Resumo indisponível. Tente atualizar.</p>";
+    return;
+  }
+  elemento.innerHTML = RESUMO_ADMIN.map(([chave, rotulo]) =>
+    `<article class="cartao"><h3>${Number(resumo[chave] || 0)}</h3>` +
+    `<p class="meta">${escapar(rotulo)}</p></article>`).join("");
+}
 let carregandoAdmin = false;
 async function carregarAdmin() {
   if (!souAdmin || carregandoAdmin) return;
@@ -1353,8 +1372,11 @@ async function carregarAdmin() {
   if (atualizar) atualizar.disabled = true;
   if (msg) msg.textContent = "Atualizando as listas…";
   try {
-    const resultados = await Promise.allSettled(
-      SECOES_ADMIN.map(secao => chamarBackend(secao.caminho, { autenticado: true })));
+    const [resumo, ...resultados] = await Promise.allSettled([
+      chamarBackend("/rest/v1/rpc/admin_dashboard_summary",
+        { metodo: "POST", autenticado: true, corpo: {} }),
+      ...SECOES_ADMIN.map(secao => chamarBackend(secao.caminho, { autenticado: true }))]);
+    desenharResumoAdmin(resumo.status === "fulfilled" ? resumo.value : null);
     const falhas = [];
     resultados.forEach((resultado, indice) => {
       const secao = SECOES_ADMIN[indice];
