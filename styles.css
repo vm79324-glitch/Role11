@@ -389,3 +389,9 @@ html[data-tema="escuro"] .clima-dias li{background:#1a2948}
 .telefone-cartao h3{margin:0}
 .telefone-numero{font-size:1.15rem;font-weight:800;margin:0}
 .telefone-cartao .botao-link{justify-self:start}
+
+/* Transporte verificado */
+.transporte-grade{grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))}
+.transporte-cartao{display:grid;gap:.35rem;align-content:start}
+.transporte-cartao h3,.transporte-cartao p{margin:0}
+.transporte-lista{margin:0;padding-left:1.15rem;display:grid;gap:.3rem}
