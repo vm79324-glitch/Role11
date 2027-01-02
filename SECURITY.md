@@ -1,7 +1,6 @@
-# Segurança — Bora, Uruguaiana!
+# Segurança — Conecta Uruguaiana
 
-O Bora, Uruguaiana! é o guia de rolês, eventos, estabelecimentos e pontos
-turísticos de Uruguaiana/RS. Nesta etapa ele é uma versão inicial de
+O Conecta Uruguaiana é o guia de encontros, empresas e turismo de Uruguaiana/RS. Nesta etapa ele é uma versão inicial de
 demonstração: não pede senha, documento nem pagamento, e os dados de exemplo
 ficam só no aparelho de quem usa.
 

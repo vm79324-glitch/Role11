@@ -1,6 +1,6 @@
 "use strict";
 
-/* Bora, Uruguaiana! — versão inicial instalável (PWA).
+/* Conecta Uruguaiana — versão inicial instalável (PWA).
    Lê encontros publicados, estabelecimentos aprovados e pontos turísticos do
    servidor gratuito quando existirem; sem dado real (ou sem conexão), mostra
    exemplos claramente rotulados. Login com Google e interesses reais de quem
@@ -556,7 +556,7 @@ if (botaoPerto) botaoPerto.addEventListener("click", () => {
 });
 
 async function compartilhar(botao) {
-  const titulo = botao.dataset.compartilharTitulo || "Bora, Uruguaiana!";
+  const titulo = botao.dataset.compartilharTitulo || "Conecta Uruguaiana";
   const texto = botao.dataset.compartilharTexto || titulo;
   const secao = /^[a-z-]{1,30}$/.test(botao.dataset.compartilharSecao || "")
     ? botao.dataset.compartilharSecao : "sobre";
@@ -564,7 +564,7 @@ async function compartilhar(botao) {
   const msg = document.getElementById("compartilhar-msg");
   try {
     if (navigator.share) {
-      await navigator.share({ title: titulo + " — Bora, Uruguaiana!", text: texto, url });
+      await navigator.share({ title: titulo + " — Conecta Uruguaiana", text: texto, url });
       return;
     }
     throw new Error("sem folha de compartilhamento");
@@ -674,7 +674,7 @@ async function avisarLembreteLocal(proximos) {
     if (diferenca > 1 || estado.lembretesAvisados[r.id] === hoje) continue;
     estado.lembretesAvisados[r.id] = hoje;
     salvarEstado(estado);
-    const titulo = "Bora, Uruguaiana!";
+    const titulo = "Conecta Uruguaiana";
     const corpo = "Você marcou: " + r.titulo + " — " + textoQuandoLembrete(r) + ".";
     try {
       const registro = "serviceWorker" in navigator
@@ -785,6 +785,42 @@ if (caixaLembretes) caixaLembretes.addEventListener("change", async () => {
 });
 
 
+/* Agenda da semana: encontros reais dos próximos 7 dias, agrupados por
+   dia (Hoje, Amanhã, data). Só conteúdo real e dentro da faixa etária;
+   encontro passado ou sem data não entra. Sem duplicar a lista completa:
+   aqui é o resumo curto, com atalho para marcar presença abaixo. */
+function desenharAgenda() {
+  const lista = document.getElementById("lista-agenda");
+  const vazia = document.getElementById("agenda-vazia");
+  if (!lista) return;
+  const agora = Date.now();
+  const hoje = numeroDoDiaUruguaiana(agora);
+  const daSemana = (Array.isArray(dadosReais.roles) ? dadosReais.roles : [])
+    .filter(r => r.inicio && encontroAtual(r, agora) && podeVerIdade(r.idade) &&
+      numeroDoDiaUruguaiana(r.inicio) - hoje <= 6)
+    .sort((a, b) => a.inicio - b.inicio);
+  const grupos = new Map();
+  for (const r of daSemana) {
+    const chave = seloQuando(r, agora);
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(r);
+  }
+  lista.innerHTML = [...grupos.entries()].map(([dia, itens]) => `
+    <h3 class="periodo">${escapar(dia === "Hoje" || dia === "Amanhã" ? dia : "Dia " + dia)}</h3>
+    <div class="grade">${itens.map(r => `
+      <article class="cartao">
+        <span class="etiqueta cat-${escapar(r.tipo)}">${escapar(TIPOS[r.tipo] || "")}</span>
+        <span class="etiqueta periodo-${escapar(r.periodo)}">${escapar(PERIODOS[r.periodo] || "")}</span>
+        ${seloIdade(r.idade)}
+        <h4>${escapar(r.titulo)}</h4>
+        <p class="meta">${escapar(r.local)}</p>
+        <p class="meta">${escapar(r.horario)}</p>
+        <p class="contagem">${(r.vao || 0)} ${r.vao === 1 ? "pessoa vai" : "pessoas vão"}</p>
+        <div class="acoes"><a class="botao-link" href="#roles">Ver e marcar presença</a></div>
+      </article>`).join("")}</div>`).join("");
+  if (vazia) vazia.hidden = daSemana.length > 0;
+}
+
 function desenharRoles() {
   const agora = Date.now();
   const reaisAtuais = Array.isArray(dadosReais.roles)
@@ -821,7 +857,7 @@ function desenharRoles() {
       <p class="meta">${escapar(r.horario)}</p>
       ${textoDistancia(r)}
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento", r.titulo)}
-      ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Bora, Uruguaiana!", "roles")}
+      ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Conecta Uruguaiana", "roles")}
       ${r.real ? botaoFavorito("event", r.id, r.titulo, "roles", r.idade) : ""}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("") + conviteEvento;
@@ -876,7 +912,7 @@ function desenharEstabelecimentos() {
             ${e.endereco ? `<a class="botao-link" href="${escapar(linkMaps(e.nome, e.endereco))}" target="_blank" rel="noopener noreferrer" aria-label="Ver ${escapar(e.nome)} no Google Maps (abre em nova guia)">Ver no Google Maps</a>` : ""}
             ${e.telefone ? `<a class="botao-link" href="tel:+55${escapar(e.telefone.replace(/\D/g, ""))}" aria-label="Ligar para ${escapar(e.nome)}">Ligar</a>` : ""}
           </div>
-          ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Bora, Uruguaiana!", "estabelecimentos") : ""}
+          ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Conecta Uruguaiana", "estabelecimentos") : ""}
           ${e.visivel ? botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade) : ""}
           ${e.visivel ? botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome) : ""}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
@@ -927,7 +963,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
       ${textoDistancia(l)}
       ${botoes(l.id, l.vao || 0, l.interesse || 0, !!l.real, "lugar", l.nome)}
-      ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Bora, Uruguaiana!", secao)}
+      ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Conecta Uruguaiana", secao)}
       ${l.real ? botaoFavorito("place", l.id, l.nome, secao, l.idade) : ""}
       ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
@@ -937,6 +973,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
 
 function desenharTudo() {
   desenharLembretes();
+  desenharAgenda();
   desenharFavoritos();
   desenharRoles();
   desenharEstabelecimentos();
@@ -1147,7 +1184,7 @@ async function baixarMeusDados() {
   const msg = document.getElementById("privacidade-msg");
   const copiaLocal = estadoSeguro(estado);
   const arquivo = {
-    aplicativo: "Bora, Uruguaiana!",
+    aplicativo: "Conecta Uruguaiana",
     gerado_em: new Date().toISOString(),
     aviso: "Arquivo com seus dados. Guarde com cuidado: pode conter nome e e-mail. Senha e código não entram aqui.",
     neste_aparelho: {
@@ -1200,7 +1237,7 @@ async function baixarMeusDados() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "meus-dados-bora-uruguaiana.json";
+  link.download = "meus-dados-conecta-uruguaiana.json";
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -1261,7 +1298,7 @@ if (botaoBaixarDados) botaoBaixarDados.addEventListener("click", baixarMeusDados
     document.getElementById("apagar-dados").click();
     const aviso = document.getElementById("privacidade-msg");
     if (aviso) aviso.textContent =
-      "Conta apagada no servidor e dados limpos deste aparelho. Obrigado por ter usado o Bora, Uruguaiana!.";
+      "Conta apagada no servidor e dados limpos deste aparelho. Obrigado por ter usado o Conecta Uruguaiana.";
     if (typeof carregarDadosReais === "function") carregarDadosReais();
   });
 })();
@@ -1279,7 +1316,7 @@ function faixaSelecionada() {
 function problemaFaixaEtaria(tipoConta) {
   const faixa = faixaSelecionada() || estado.faixa;
   if (!faixa) return "Declare sua faixa etária. Idade mínima: 14 anos.";
-  if (faixa === "menor14") return "O Bora, Uruguaiana! é para quem tem 14 anos ou mais, então não dá para criar conta agora.";
+  if (faixa === "menor14") return "O Conecta Uruguaiana é para quem tem 14 anos ou mais, então não dá para criar conta agora.";
   if (tipoConta === "empresa" && faixa !== "18+")
     return "Conta de empresa só para quem tem 18 anos ou mais e pode falar pelo estabelecimento.";
   if (faixa === "14-17") {
@@ -2233,7 +2270,7 @@ carregarDadosReais();
   } else if (android) {
     texto.innerHTML = "No <strong>Android</strong>: toca no botão abaixo ou abre o menu do navegador (três pontinhos) e escolhe <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.";
   } else {
-    texto.innerHTML = "No <strong>computador</strong>: usa o ícone de instalar na barra de endereço do navegador ou o menu do navegador e escolhe <strong>Instalar Bora, Uruguaiana!</strong>. Também dá para usar direto aqui no navegador, sem instalar.";
+    texto.innerHTML = "No <strong>computador</strong>: usa o ícone de instalar na barra de endereço do navegador ou o menu do navegador e escolhe <strong>Instalar Conecta Uruguaiana</strong>. Também dá para usar direto aqui no navegador, sem instalar.";
   }
   secao.hidden = false;
   let convite = null;

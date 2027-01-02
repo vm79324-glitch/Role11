@@ -3,5 +3,9 @@
   <circle cx="392" cy="118" r="42" fill="#ffb02e"/>
   <path d="M64 330 L176 190 L256 286 L336 190 L448 330" fill="none" stroke="#3aa0ff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M64 392 q48 -34 96 0 t96 0 t96 0 t96 0" fill="none" stroke="#2ee6c8" stroke-width="26" stroke-linecap="round"/>
-  <text x="256" y="150" text-anchor="middle" font-family="system-ui, sans-serif" font-size="92" font-weight="800" fill="#f2f5ff">U</text>
+  <text x="222" y="182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="112" font-weight="800" fill="#f2f5ff">C</text>
+  <path d="M300 128 L344 104 M300 128 L300 168" stroke="#2ee6c8" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="300" cy="128" r="17" fill="#ffb02e"/>
+  <circle cx="344" cy="104" r="13" fill="#2ee6c8"/>
+  <circle cx="300" cy="168" r="13" fill="#3aa0ff"/>
 </svg>

@@ -1,7 +1,7 @@
 "use strict";
 /* Service worker: guarda só a casca do próprio aplicativo para abrir
    offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
-const CACHE = "bora-uruguaiana-v33";
+const CACHE = "conecta-uruguaiana-v34";
 const ARQUIVOS = ["./", "index.html", "privacidade.html", "termos.html", "styles.css", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 
@@ -51,7 +51,7 @@ self.addEventListener("fetch", evento => {
 self.addEventListener("push", evento => {
   let dados = {};
   try { dados = evento.data ? evento.data.json() : {}; } catch (e) { dados = {}; }
-  const titulo = dados.titulo || "Bora, Uruguaiana!";
+  const titulo = dados.titulo || "Conecta Uruguaiana";
   evento.waitUntil(self.registration.showNotification(titulo, {
     body: dados.corpo || "Você tem um encontro marcado.",
     icon: "icon-192.png",

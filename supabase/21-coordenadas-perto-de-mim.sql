@@ -1,4 +1,4 @@
--- Bora, Uruguaiana! — SQL 21: coordenadas para "Perto de mim"
+-- Conecta Uruguaiana — SQL 21: coordenadas para "Perto de mim"
 -- Coordenadas obtidas em 02/01/2027 a partir dos endereços oficiais já
 -- cadastrados (Turismo/Prefeitura), geocodificados um a um e conferidos
 -- pelo endereço retornado. Lugar rural sem correspondência confiável fica

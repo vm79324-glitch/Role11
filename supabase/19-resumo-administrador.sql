@@ -1,4 +1,4 @@
--- Bora, Uruguaiana! — 19: resumo do administrador
+-- Conecta Uruguaiana — 19: resumo do administrador
 -- Só números agregados, sem dado pessoal. Só administrador confirmado.
 create or replace function public.admin_dashboard_summary()
 returns jsonb

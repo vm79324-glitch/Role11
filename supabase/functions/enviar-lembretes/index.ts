@@ -29,7 +29,7 @@ Deno.serve(async () => {
   let enviados = 0;
   for (const item of devidos ?? []) {
     const payload = JSON.stringify({
-      titulo: "Bora, Uruguaiana!",
+      titulo: "Conecta Uruguaiana",
       corpo: `Você marcou: ${item.titulo} — ${item.quando}.`,
       tag: `lembrete-${item.event_id}`,
       url: "./#roles",

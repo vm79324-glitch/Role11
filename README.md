@@ -1,23 +1,21 @@
-# Bora, Uruguaiana!
+# Conecta Uruguaiana
 
-O guia de rolês, eventos, estabelecimentos e pontos turísticos de Uruguaiana/RS.
-
-**Do mate na beira do rio à rima na praça: a cidade inteira, em um rolê só.**
+**Encontros, empresas e turismo** em Uruguaiana/RS.
 
 ## O que o aplicativo reúne
 
-- **Rolês e eventos** — passeio de bicicleta, encontro de jovens, encontro de rimas, curso de qualificação, palestra no Teatro Rosalina e mais, com filtro por tipo e contagem de quantas pessoas irão.
+- **Encontros e eventos** — passeio de bicicleta, encontro de jovens, encontro de rimas, curso de qualificação, palestra no Teatro Rosalina e mais, com filtro por tipo e contagem de quantas pessoas irão.
 - **Estabelecimentos** — separados em durante o dia, à noite e de madrugada, sempre com horário de funcionamento.
 - **Pontos turísticos** e **arredores que valem a estrada** — com botões "Vou ir" e "Tenho interesse".
 - **Mapa da cidade**.
-- **Anunciar** um rolê ou evento por R$ 5; empresas têm mensalidade com desconto.
+- **Anunciar** um encontro ou evento por R$ 5; empresas têm mensalidade com desconto.
 - **Conta** de pessoa física ou empresa.
 
 Tudo organizado por dia, noite e madrugada, com visual jovem e fácil de usar no celular, sem chat em grupo.
 
 ## Estado do projeto
 
-Primeira versão instalável (PWA) em construção e em etapa de teste. Nesta etapa os rolês, estabelecimentos e contagens são exemplos rotulados e nada é cobrado: anunciar por R$ 5 e a mensalidade de empresa ainda são demonstração, sem Pix real. O login com Google já funciona para contas autorizadas nesta etapa de teste; dados reais de rolês e pagamento entram nas próximas etapas.
+Primeira versão instalável (PWA) em construção e em etapa de teste. Nesta etapa os exemplos são rotulados como exemplos e nada é cobrado: anunciar por R$ 5 e a mensalidade de empresa ainda são demonstração, sem Pix real. O login com Google funciona; pagamento entra em etapa futura, com confirmação.
 
 ## Privacidade e segurança nesta etapa
 
