@@ -340,7 +340,7 @@ function escapar(texto) {
 
 /* Dados reais do servidor (null = ainda não carregou ou não há dado real;
    nesse caso a tela usa os exemplos rotulados). */
-let dadosReais = { roles: null, estabelecimentos: null, turismo: null, arredores: null, avaliacoes: {}, minhasAvaliacoes: {} };
+let dadosReais = { roles: null, estabelecimentos: null, turismo: null, arredores: null, avaliacoes: {}, minhasAvaliacoes: {}, fotos: {} };
 let marcasReais = {}; /* "evento:<id>"/"lugar:<id>" -> "vou"|"interesse" (logado) */
 function idRealSeguro(valor) {
   return typeof valor === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(valor) ? valor : null;
@@ -868,6 +868,7 @@ function desenharRoles() {
       <span class="etiqueta periodo-${escapar(r.periodo)}">${escapar(PERIODOS[r.periodo] || "")}</span>
       ${seloIdade(r.idade)}
       ${seloQuando(r, agora) ? `<span class="etiqueta quando">${escapar(seloQuando(r, agora))}</span>` : ""}
+      ${r.real ? blocoFoto("event", r.id, r.titulo, "", "") : ""}
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
@@ -875,6 +876,7 @@ function desenharRoles() {
       ${botoes(r.id, r.vao || 0, r.interesse || 0, !!r.real, "evento", r.titulo)}
       ${botaoCompartilhar(r.titulo, r.titulo + " — " + r.local + ", " + r.horario + (r.real ? "" : " (encontro de exemplo)") + " · Conecta Uruguaiana", "roles")}
       ${r.real ? botaoFavorito("event", r.id, r.titulo, "roles", r.idade) : ""}
+      ${r.real ? botaoEnviarFoto("event", r.id, r.titulo) : ""}
       ${r.real ? botaoDenuncia("event", r.id, r.titulo) : ""}
     </article>`).join("") + conviteEvento;
   document.getElementById("roles-vazio").hidden = visiveis.length > 0 || !!conviteEvento;
@@ -911,10 +913,8 @@ function desenharEstabelecimentos() {
     document.getElementById("estab-" + periodo).innerHTML =
       doPeriodo.map(e => {
         const aberto = estadoAberto(e);
-        const foto = e.foto && /^https:\/\//.test(e.foto)
-          ? `<div class="foto foto-real"><img src="${escapar(e.foto)}" alt="Fachada de ${escapar(e.nome)}" loading="lazy" decoding="async" width="640" height="360"></div>` +
-            (e.fotoCredito ? `<p class="meta foto-credito">Foto: ${escapar(e.fotoCredito)}</p>` : "")
-          : `<div class="foto foto-fachada" role="img" aria-label="Foto da fachada de ${escapar(e.nome)} em breve"><span class="foto-iniciais">${escapar(iniciais(e.nome))}</span><span>Foto da fachada em breve</span></div>`;
+        const foto = blocoFoto("business", e.id, e.nome, e.foto, e.fotoCredito) ||
+          `<div class="foto foto-fachada" role="img" aria-label="Foto da fachada de ${escapar(e.nome)} em breve"><span class="foto-iniciais">${escapar(iniciais(e.nome))}</span><span>Foto da fachada em breve</span></div>`;
         return `
         <article class="cartao">
           ${foto}
@@ -931,6 +931,7 @@ function desenharEstabelecimentos() {
           ${e.visivel ? botaoCompartilhar(e.nome, e.nome + (e.endereco ? " — " + e.endereco : "") + " · " + e.horario + " · Conecta Uruguaiana", "estabelecimentos") : ""}
           ${e.visivel ? blocoAvaliacao("business", e.id, e.nome) : ""}
           ${e.visivel ? botaoFavorito("business", e.id || slugDenuncia(e.nome), e.nome, "estabelecimentos", e.idade) : ""}
+          ${(e.visivel || souAdmin) && /^[0-9a-f-]{36}$/i.test(e.id || "") ? botaoEnviarFoto("business", e.id, e.nome) : ""}
           ${e.visivel ? botaoDenuncia("business", e.id || slugDenuncia(e.nome), e.nome) : ""}
           ${e.fonte ? `<p class="meta fonte">Fonte: <a href="${escapar(e.fonte)}" target="_blank" rel="noopener noreferrer">${escapar(FONTE_TURISMO)}</a> · conferido em ${CONFERIDO_EM}</p>` : ""}
         </article>`;
@@ -974,7 +975,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
     .filter(l => podeVerIdade(l.idade) && combinaBusca(l.nome, l.detalhe, l.local)));
   document.getElementById(elementoId).innerHTML = lugares.map(l => `
     <article class="cartao">
-      <div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>
+      ${l.real && blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) ? blocoFoto("place", l.id, l.nome, l.foto, l.fotoCredito) : `<div class="foto" role="img" aria-label="Foto de ${escapar(l.nome)} em breve">Foto em breve</div>`}
       <h3>${escapar(l.nome)} ${seloIdade(l.idade)}</h3>
       <p class="meta">${escapar(l.detalhe)}</p>
       ${l.local ? `<p class="meta">${escapar(l.local)}</p>` : ""}
@@ -983,6 +984,7 @@ function desenharLugares(elementoId, lugaresExemplo, lugaresReais, fonteId, seca
       ${botaoCompartilhar(l.nome, l.nome + " — " + l.detalhe + " · Conecta Uruguaiana", secao)}
       ${l.real ? blocoAvaliacao("place", l.id, l.nome) : ""}
       ${l.real ? botaoFavorito("place", l.id, l.nome, secao, l.idade) : ""}
+      ${l.real ? botaoEnviarFoto("place", l.id, l.nome) : ""}
       ${botaoDenuncia("place", l.id, l.nome)}
     </article>`).join("");
   const vazio = vazioId ? document.getElementById(vazioId) : null;
@@ -1233,7 +1235,13 @@ async function baixarMeusDados() {
       const dadosServidor = await chamarBackend("/rest/v1/rpc/export_my_data", {
         metodo: "POST", autenticado: true, corpo: {}
       });
-      arquivo.servidor = { status: "incluido", dados: dadosServidor };
+      let minhasFotos = [];
+      try {
+        minhasFotos = await chamarBackend("/rest/v1/rpc/my_photos", {
+          metodo: "POST", autenticado: true, corpo: {} });
+      } catch (e2) { minhasFotos = []; }
+      arquivo.servidor = { status: "incluido", dados: dadosServidor,
+                           minhas_fotos_enviadas: minhasFotos };
       textoMsg = "Arquivo baixado com dados do aparelho e da conta. Guarde com cuidado.";
     } catch (e) {
       const preparando = tabelaAusente(e) || e.status === 404;
@@ -1301,6 +1309,7 @@ if (botaoBaixarDados) botaoBaixarDados.addEventListener("click", baixarMeusDados
     msg.textContent = "Apagando sua conta…";
     try {
       await renovarSessaoSePreciso();
+      await retirarMinhasFotos();
       await chamarBackend("/rest/v1/rpc/delete_my_account", {
         metodo: "POST", autenticado: true, corpo: {}
       });
@@ -1453,6 +1462,8 @@ function encerrarSessaoLocal() {
   } catch (e) { /* sem armazenamento */ }
   const secaoAdmin = document.getElementById("admin");
   if (secaoAdmin) secaoAdmin.hidden = true;
+  const secaoFotos = document.getElementById("minhas-fotos");
+  if (secaoFotos) secaoFotos.hidden = true;
 }
 
 /* Limites anti-spam do servidor (SQL 15): mensagem clara em português. */
@@ -1468,6 +1479,11 @@ function mensagemLimite(e) {
   if (d.includes("idade_nao_declarada")) return "Declare sua faixa etária na seção Conta para avaliar.";
   if (d.includes("local_indisponivel")) return "Este local não está disponível para avaliação.";
   if (d.includes("conta_bloqueada")) return "Sua conta está bloqueada e não pode avaliar.";
+  if (d.includes("foto_somente_18")) return "Enviar foto é somente para maiores de 18 anos.";
+  if (d.includes("limite_fotos")) return "Muitas fotos em pouco tempo ou pendentes. Aguarde a revisão.";
+  if (d.includes("foto_ja_pendente")) return "Você já tem uma foto deste local aguardando aprovação.";
+  if (d.includes("credito_invalido")) return "Crédito inválido: sem link, e-mail ou telefone.";
+  if (d.includes("local_indisponivel")) return "Este local não está disponível para foto.";
   return "";
 }
 async function chamarBackend(caminho, opcoes) {
@@ -1695,6 +1711,16 @@ const SECOES_ADMIN = [
         botaoAdmin("avaliacao-aprovar", a.id, "Aprovar") +
         botaoAdmin("avaliacao-recusar", a.id, "Não aprovar"))
     ).join("") },
+  { id: "admin-fotos", nome: "fotos pendentes", rpc: "admin_pending_photos",
+    vazio: "Nenhuma foto aguardando aprovação.",
+    desenhar: fotos => fotos.map(f =>
+      `<article class="cartao"><h4>${escapar(f.target_name || "Local")}</h4>` +
+      `<img class="admin-foto-img" data-foto-pendente="${escapar(f.storage_path)}" alt="Foto enviada de ${escapar(f.target_name || "local")}">` +
+      `<p class="meta">Crédito: ${escapar(f.credit || "")} · ${escapar(f.author_name || "")} · ${escapar(f.author_age_band || "")}</p>` +
+      `<p class="meta">Autorização e ausência de menor declaradas por quem enviou.</p>` +
+      `<div class="acoes">${botaoAdmin("foto-aprovar", f.id, "Aprovar foto")}` +
+      `${botaoAdmin("foto-recusar", f.id, "Não aprovar")}</div></article>`
+    ).join("") },
   { id: "admin-conteudo", nome: "conteúdo",
     caminho: "/rest/v1/events?select=id,title,category,period,location_text,status,starts_at&order=created_at.desc&limit=50",
     vazio: "Nenhum encontro ou evento no servidor ainda.",
@@ -1713,6 +1739,7 @@ const RESUMO_ADMIN = [
   ["denuncias_prioritarias", "Denúncias prioritárias"],
   ["avaliacoes_pendentes", "Avaliações pendentes"],
   ["avaliacoes_aprovadas", "Avaliações aprovadas"],
+  ["fotos_pendentes", "Fotos pendentes"], ["fotos_aprovadas", "Fotos aprovadas"],
   ["favoritos", "Favoritos"], ["interesses", "Interesses marcados"]
 ];
 function desenharResumoAdmin(resumo) {
@@ -1760,6 +1787,7 @@ async function carregarAdmin() {
         ) + "</p>";
       }
     });
+    mostrarFotosPendentesAdmin();
     if (msg) {
       if (!falhas.length) msg.textContent = "Listas atualizadas do servidor.";
       else if (falhas.length === SECOES_ADMIN.length)
@@ -1802,8 +1830,14 @@ const ACOES_ADMIN = {
 document.addEventListener("click", async evento => {
   const botao = evento.target.closest("[data-admin-acao]");
   if (!botao || !souAdmin) return;
-  const acao = ACOES_ADMIN[botao.dataset.adminAcao];
   const id = botao.dataset.adminId;
+  if ((botao.dataset.adminAcao === "foto-aprovar" ||
+       botao.dataset.adminAcao === "foto-recusar") &&
+      /^[0-9a-f-]{36}$/i.test(id || "")) {
+    await moderarFotoAdmin(botao, id, botao.dataset.adminAcao === "foto-aprovar");
+    return;
+  }
+  const acao = ACOES_ADMIN[botao.dataset.adminAcao];
   if (!acao || !/^[0-9a-f-]{36}$/i.test(id || "")) return;
   if (!window.confirm(acao.confirmar)) return;
   const msg = document.getElementById("admin-msg");
@@ -1917,7 +1951,7 @@ async function carregarDadosReais() {
   if (carregandoDados) return;
   carregandoDados = true;
   estadoCarregamento(true, "Carregando conteúdo…", dadosComErro);
-  const [eventos, empresas, lugares, contEventos, contLugares, resumosAvaliacoes] = await Promise.allSettled([
+  const [eventos, empresas, lugares, contEventos, contLugares, resumosAvaliacoes, fotosPublicas] = await Promise.allSettled([
     lerTabelaReal([
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status,age_rating,has_alcohol,latitude,longitude&status=eq.published&order=starts_at.asc.nullslast&limit=100",
       "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
@@ -1928,14 +1962,27 @@ async function carregarDadosReais() {
       "/rest/v1/businesses?select=id,name,category,neighborhood,description,address_text,status&status=eq.approved&order=name.asc&limit=100"
     ]),
     lerTabelaReal([
-      "/rest/v1/places?select=id,name,cat,area,note,tag,address,detail,location_text,kind,status,age_rating,has_alcohol,lat,lng&status=in.(published,approved)&order=name.asc&limit=100",
+      "/rest/v1/places?select=id,name,cat,area,note,tag,address,detail,location_text,kind,status,age_rating,has_alcohol,lat,lng,photo_url,photo_credit,photo_status&status=in.(published,approved)&order=name.asc&limit=100",
       "/rest/v1/places?select=id,name,cat,area,note,tag,address,status&status=in.(published,approved)&order=name.asc&limit=100"
     ]),
     lerTabelaReal(["/rest/v1/event_interest_counts?select=*&limit=500"]),
     lerTabelaReal(["/rest/v1/place_interest_counts?select=*&limit=500"]),
     chamarBackend("/rest/v1/rpc/public_review_summary", {
+      metodo: "POST", autenticado: !!sessaoAtual, corpo: {} }),
+    chamarBackend("/rest/v1/rpc/public_photos", {
       metodo: "POST", autenticado: !!sessaoAtual, corpo: {} })
   ]);
+  if (fotosPublicas.status === "fulfilled" && Array.isArray(fotosPublicas.value)) {
+    dadosReais.fotos = {};
+    for (const linha of fotosPublicas.value) {
+      const tipo = ["business", "place", "event"].includes(linha.target_kind) ? linha.target_kind : null;
+      const id = idRealSeguro(String(linha.target_id || ""));
+      if (tipo && id && /^https:\/\//.test(String(linha.public_url || "")))
+        dadosReais.fotos[tipo + ":" + id] = {
+          id: String(linha.id || ""), url: String(linha.public_url),
+          credito: textoLimpo(String(linha.credit || ""), 100) };
+    }
+  }
   if (resumosAvaliacoes.status === "fulfilled" && Array.isArray(resumosAvaliacoes.value)) {
     dadosReais.avaliacoes = {};
     for (const linha of resumosAvaliacoes.value) {
@@ -2012,6 +2059,8 @@ async function carregarDadosReais() {
         detalhe: textoLimpo(String(linha.detail || linha.note || linha.tag || "Ponto de Uruguaiana"), 180),
         local: textoLimpo(String(linha.location_text || linha.address || linha.area || ""), 110),
         coord: coordenadaSegura(linha.lat, linha.lng),
+        foto: linha.photo_status === "approved" && /^https:\/\//.test(String(linha.photo_url || "")) ? String(linha.photo_url) : "",
+        fotoCredito: textoLimpo(String(linha.photo_credit || ""), 100),
         vao: contagem.vao, interesse: contagem.interesse };
     }).filter(Boolean);
     dadosReais.turismo = convertidos.filter(l => !l.arredores);
@@ -2048,6 +2097,7 @@ async function carregarMinhasAvaliacoes() {
 async function carregarMinhasMarcasReais() {
   carregarFavoritosServidor();
   carregarMinhasAvaliacoes();
+  carregarMinhasFotos();
   marcasReais = {};
   if (!sessaoAtual || !sessaoAtual.user.id) return;
   const meuId = encodeURIComponent(sessaoAtual.user.id);
@@ -2419,6 +2469,278 @@ if (formDenuncia) {
 const botaoTentarNovamente = document.getElementById("tentar-novamente");
 if (botaoTentarNovamente) botaoTentarNovamente.addEventListener("click", carregarDadosReais);
 window.addEventListener("online", () => { if (dadosComErro) carregarDadosReais(); });
+
+/* --- Fotos reais com autorização (SQL 23) ---
+   Envio só 18+, com declaração de autorização e de ausência de menor
+   identificável. A foto é reduzida no aparelho (sem dados de localização
+   da câmera) e fica oculta num espaço privado até o administrador
+   aprovar. Aprovada, aparece no card com crédito e pode ser denunciada. */
+function fotoAprovada(tipo, id, fotoReserva, creditoReserva) {
+  const doServidor = dadosReais.fotos[tipo + ":" + id];
+  if (doServidor) return doServidor;
+  if (fotoReserva && /^https:\/\//.test(fotoReserva))
+    return { id: "", url: fotoReserva, credito: creditoReserva || "" };
+  return null;
+}
+function blocoFoto(tipo, id, nome, fotoReserva, creditoReserva) {
+  const foto = fotoAprovada(tipo, id, fotoReserva, creditoReserva);
+  if (!foto) return "";
+  return `<div class="foto foto-real"><img src="${escapar(foto.url)}" alt="Foto de ${escapar(nome)}" loading="lazy" decoding="async" width="640" height="360"></div>` +
+    (foto.credito ? `<p class="meta foto-credito">Foto: ${escapar(foto.credito)}</p>` : "") +
+    (foto.id ? `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="photo" data-denuncia-id="${escapar(foto.id)}" data-denuncia-nome="foto de ${escapar(nome)}">Denunciar foto</button></div>` : "");
+}
+function botaoEnviarFoto(tipo, id, nome) {
+  if (!idRealSeguro(String(id || ""))) return "";
+  return `<div class="acoes"><button type="button" class="botao-foto" data-enviar-foto="${escapar(tipo)}" data-foto-id="${escapar(id)}" data-foto-nome="${escapar(nome)}" aria-label="Enviar foto de ${escapar(nome)}">📷 Enviar foto</button></div>`;
+}
+async function chamarStorage(caminho, opcoes) {
+  const opts = opcoes || {};
+  const cabecalhos = { apikey: BACKEND.chave };
+  if (sessaoAtual) cabecalhos.Authorization = "Bearer " + sessaoAtual.access_token;
+  if (opts.tipo) cabecalhos["Content-Type"] = opts.tipo;
+  if (opts.upsert) cabecalhos["x-upsert"] = "true";
+  const resposta = await fetch(BACKEND.url + caminho, {
+    method: opts.metodo || "GET", headers: cabecalhos, body: opts.corpo,
+    credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!resposta.ok) {
+    const erro = new Error("storage-" + resposta.status);
+    erro.status = resposta.status;
+    try { erro.detalhe = String((await resposta.json()).message || ""); }
+    catch (e) { erro.detalhe = ""; }
+    throw erro;
+  }
+  return resposta;
+}
+async function apagarObjetoFoto(bucket, caminho) {
+  if (!caminho) return;
+  try {
+    await chamarStorage("/storage/v1/object/" + bucket + "/" +
+      caminho.split("/").map(encodeURIComponent).join("/"),
+      { metodo: "DELETE" });
+  } catch (e) { /* limpeza posterior pelo administrador */ }
+}
+function reduzirFoto(arquivo) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(arquivo);
+    const imagem = new Image();
+    imagem.onload = () => {
+      URL.revokeObjectURL(url);
+      let largura = imagem.naturalWidth, altura = imagem.naturalHeight;
+      const maior = Math.max(largura, altura);
+      if (maior > 1280) {
+        largura = Math.round(largura * 1280 / maior);
+        altura = Math.round(altura * 1280 / maior);
+      }
+      const tentar = (l, a, qualidade) => {
+        const tela = document.createElement("canvas");
+        tela.width = l; tela.height = a;
+        tela.getContext("2d").drawImage(imagem, 0, 0, l, a);
+        tela.toBlob(blob => {
+          if (!blob) { reject(new Error("foto-invalida")); return; }
+          if (blob.size <= 550000) { resolve(blob); return; }
+          if (qualidade > 0.5) tentar(l, a, qualidade - 0.12);
+          else if (l > 640) tentar(Math.round(l * 0.75), Math.round(a * 0.75), 0.7);
+          else resolve(blob);
+        }, "image/jpeg", qualidade);
+      };
+      tentar(largura, altura, 0.82);
+    };
+    imagem.onerror = () => { URL.revokeObjectURL(url); reject(new Error("foto-invalida")); };
+    imagem.src = url;
+  });
+}
+let alvoFoto = null;
+document.addEventListener("click", evento => {
+  const botao = evento.target.closest("[data-enviar-foto]");
+  if (!botao) return;
+  const msgConta = document.getElementById("login-msg");
+  if (!sessaoAtual || !sessaoAtual.user.id) {
+    if (msgConta) msgConta.textContent = "Entre com Google para enviar foto. Envio somente para maiores de 18 anos.";
+    document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  alvoFoto = { tipo: botao.dataset.enviarFoto, id: botao.dataset.fotoId,
+               nome: botao.dataset.fotoNome };
+  document.getElementById("foto-alvo").textContent = alvoFoto.nome;
+  document.getElementById("foto-msg").textContent =
+    estado.faixa && estado.faixa !== "18+" && !souAdmin
+      ? "Enviar foto é somente para maiores de 18 anos." : "";
+  const dialogo = document.getElementById("dialogo-foto");
+  if (dialogo && typeof dialogo.showModal === "function" && !dialogo.open)
+    dialogo.showModal();
+});
+const formFoto = document.getElementById("form-foto");
+if (formFoto) {
+  const campoArquivo = document.getElementById("foto-arquivo");
+  campoArquivo.addEventListener("change", () => {
+    const previa = document.getElementById("foto-previa");
+    const arquivo = campoArquivo.files && campoArquivo.files[0];
+    if (arquivo) { previa.src = URL.createObjectURL(arquivo); previa.hidden = false; }
+    else previa.hidden = true;
+  });
+  document.getElementById("foto-cancelar").addEventListener("click", () =>
+    document.getElementById("dialogo-foto").close());
+  formFoto.addEventListener("submit", async evento => {
+    evento.preventDefault();
+    const msg = document.getElementById("foto-msg");
+    if (!alvoFoto || !sessaoAtual) return;
+    const arquivo = campoArquivo.files && campoArquivo.files[0];
+    const credito = textoLimpo(document.getElementById("foto-credito").value, 100);
+    if (!arquivo || !/^image\/(jpeg|png|webp)$/.test(arquivo.type)) {
+      msg.textContent = "Escolha uma foto JPG, PNG ou WebP."; return;
+    }
+    if (credito.length < 2 || temDadoPessoalOuLink(credito)) {
+      msg.textContent = "Informe o crédito, sem link, e-mail ou telefone."; return;
+    }
+    if (!document.getElementById("foto-autorizacao").checked ||
+        !document.getElementById("foto-sem-menor").checked) {
+      msg.textContent = "Confirme a autorização e a ausência de menor identificável.";
+      return;
+    }
+    const enviar = document.getElementById("foto-enviar");
+    enviar.disabled = true;
+    msg.textContent = "Reduzindo e enviando a foto…";
+    let caminho = "";
+    try {
+      const reduzida = await reduzirFoto(arquivo);
+      if (reduzida.size > 614400) throw new Error("foto-grande");
+      await renovarSessaoSePreciso();
+      caminho = sessaoAtual.user.id + "/" +
+        (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-foto") + ".jpg";
+      await chamarStorage("/storage/v1/object/fotos-pendentes/" + caminho,
+        { metodo: "POST", corpo: reduzida, tipo: "image/jpeg" });
+      await chamarBackend("/rest/v1/rpc/submit_photo", {
+        metodo: "POST", autenticado: true,
+        corpo: { p_target_kind: alvoFoto.tipo, p_target_id: alvoFoto.id,
+                 p_storage_path: caminho, p_credit: credito } });
+      msg.textContent = "Foto enviada. Ela fica oculta até a aprovação e depois aparece com crédito.";
+      formFoto.reset();
+      document.getElementById("foto-previa").hidden = true;
+      carregarMinhasFotos();
+      setTimeout(() => document.getElementById("dialogo-foto").close(), 1600);
+    } catch (e) {
+      if (caminho) await apagarObjetoFoto("fotos-pendentes", caminho);
+      msg.textContent = mensagemLimite(e) ||
+        (e.message === "foto-grande" || e.message === "foto-invalida"
+          ? "Não foi possível preparar esta foto. Tente outra imagem."
+          : "O servidor não aceitou a foto agora. Verifique sua conexão.");
+    } finally { enviar.disabled = false; }
+  });
+}
+async function carregarMinhasFotos() {
+  const secao = document.getElementById("minhas-fotos");
+  const lista = document.getElementById("lista-minhas-fotos");
+  if (!secao || !lista) return;
+  if (!sessaoAtual || !sessaoAtual.user.id) { secao.hidden = true; return; }
+  try {
+    const linhas = await chamarBackend("/rest/v1/rpc/my_photos", {
+      metodo: "POST", autenticado: true, corpo: {} });
+    const fotos = Array.isArray(linhas) ? linhas : [];
+    secao.hidden = fotos.length === 0;
+    const rotulos = { pending: "Aguardando aprovação", approved: "Aprovada e no card",
+                      rejected: "Não aprovada", removed: "Removida" };
+    lista.innerHTML = fotos.map(f => `
+      <article class="cartao">
+        <h3>${escapar(f.target_name || "Local")}</h3>
+        <p class="meta">${escapar(rotulos[f.status] || f.status)} · Crédito: ${escapar(f.credit || "")}</p>
+        <div class="acoes"><button type="button" class="botao-secundario" data-apagar-minha-foto="${escapar(f.id)}">Retirar foto</button></div>
+      </article>`).join("");
+  } catch (e) { secao.hidden = true; }
+}
+document.addEventListener("click", async evento => {
+  const botao = evento.target.closest("[data-apagar-minha-foto]");
+  if (!botao) return;
+  if (!window.confirm("Retirar esta foto? Se estiver no card, ela sai do aplicativo.")) return;
+  const msg = document.getElementById("minhas-fotos-msg");
+  botao.disabled = true;
+  try {
+    await renovarSessaoSePreciso();
+    const resultado = await chamarBackend("/rest/v1/rpc/delete_my_photo", {
+      metodo: "POST", autenticado: true, corpo: { p_photo: botao.dataset.apagarMinhaFoto } });
+    if (resultado && resultado.storage_path)
+      await apagarObjetoFoto("fotos-pendentes", resultado.storage_path);
+    if (msg) msg.textContent = "Foto retirada.";
+    carregarMinhasFotos();
+    await carregarDadosReais(); desenharTudo();
+  } catch (e) {
+    if (msg) msg.textContent = "Não foi possível retirar agora. Tente novamente.";
+    botao.disabled = false;
+  }
+});
+async function retirarMinhasFotos() {
+  try {
+    const linhas = await chamarBackend("/rest/v1/rpc/my_photos", {
+      metodo: "POST", autenticado: true, corpo: {} });
+    for (const f of (Array.isArray(linhas) ? linhas : [])) {
+      try {
+        const resultado = await chamarBackend("/rest/v1/rpc/delete_my_photo", {
+          metodo: "POST", autenticado: true, corpo: { p_photo: f.id } });
+        if (resultado && resultado.storage_path)
+          await apagarObjetoFoto("fotos-pendentes", resultado.storage_path);
+      } catch (e) { /* a conta segue para apagar; foto cai junto no servidor */ }
+    }
+  } catch (e) { /* sem fotos carregadas */ }
+}
+/* Administrador: ver a foto pendente (endereço temporário), aprovar
+   copiando para o espaço público ou recusar apagando o arquivo. */
+async function mostrarFotosPendentesAdmin() {
+  const imagens = document.querySelectorAll("[data-foto-pendente]");
+  for (const img of imagens) {
+    try {
+      const dados = await chamarBackend(
+        "/storage/v1/object/sign/fotos-pendentes/" +
+        img.dataset.fotoPendente.split("/").map(encodeURIComponent).join("/"),
+        { metodo: "POST", autenticado: true, corpo: { expiresIn: 600 } });
+      if (dados && dados.signedURL) img.src = BACKEND.url + "/storage/v1" + dados.signedURL;
+    } catch (e) { img.alt = "Não foi possível mostrar a foto agora."; }
+  }
+}
+async function moderarFotoAdmin(botao, id, aprovar) {
+  const msg = document.getElementById("admin-msg");
+  if (!window.confirm(aprovar
+    ? "Aprovar esta foto? Ela passa a aparecer no card, com crédito."
+    : "Não aprovar esta foto? O arquivo enviado será apagado.")) return;
+  botao.disabled = true;
+  try {
+    await renovarSessaoSePreciso();
+    const pendentes = await chamarBackend("/rest/v1/rpc/admin_pending_photos", {
+      metodo: "POST", autenticado: true, corpo: {} });
+    const foto = (Array.isArray(pendentes) ? pendentes : []).find(f => f.id === id);
+    if (!foto) throw new Error("foto-nao-pendente");
+    let urlPublica = null;
+    if (aprovar) {
+      const assinatura = await chamarBackend(
+        "/storage/v1/object/sign/fotos-pendentes/" +
+        foto.storage_path.split("/").map(encodeURIComponent).join("/"),
+        { metodo: "POST", autenticado: true, corpo: { expiresIn: 600 } });
+      const resposta = await fetch(BACKEND.url + "/storage/v1" + assinatura.signedURL,
+        { credentials: "omit", referrerPolicy: "no-referrer" });
+      if (!resposta.ok) throw new Error("foto-download");
+      const arquivo = await resposta.blob();
+      const caminhoPublico = "aprovadas/" + foto.target_kind + "-" +
+        foto.target_id + "-" + foto.id + ".jpg";
+      await chamarStorage("/storage/v1/object/app-images/" + caminhoPublico,
+        { metodo: "POST", corpo: arquivo, tipo: "image/jpeg", upsert: true });
+      urlPublica = BACKEND.url + "/storage/v1/object/public/app-images/" + caminhoPublico;
+    }
+    const resultado = await chamarBackend("/rest/v1/rpc/admin_moderate_photo", {
+      metodo: "POST", autenticado: true,
+      corpo: { p_photo: id, p_status: aprovar ? "approved" : "rejected",
+               p_public_url: urlPublica } });
+    await apagarObjetoFoto("fotos-pendentes", foto.storage_path);
+    if (resultado && resultado.url_anterior) {
+      const antigo = String(resultado.url_anterior).split("/app-images/")[1];
+      if (antigo) await apagarObjetoFoto("app-images", antigo);
+    }
+    if (msg) msg.textContent = aprovar ? "Foto aprovada e publicada no card." : "Foto não aprovada e arquivo apagado.";
+    await carregarAdmin();
+    await carregarDadosReais(); desenharTudo();
+  } catch (e) {
+    if (msg) msg.textContent = "Não foi possível concluir agora. Verifique sua conta de administrador.";
+    botao.disabled = false;
+  }
+}
+
 prepararConta();
 desenharTudo();
 carregarDadosReais();

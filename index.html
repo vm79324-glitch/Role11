@@ -79,12 +79,12 @@
 <main id="conteudo" tabindex="-1">
   <section id="boas-vindas-notificacoes" aria-labelledby="titulo-boas-vindas" hidden>
     <h2 id="titulo-boas-vindas">Não perca seus encontros</h2>
-    <p>Ative as notificações e receba um lembrete gratuito dos encontros que você marcar, mesmo com o aplicativo fechado.</p>
+    <p>Lembrete gratuito dos encontros marcados, mesmo com o aplicativo fechado.</p>
     <div class="acoes">
       <button type="button" id="notificacoes-ativar" class="botao-principal">Ativar notificações</button>
       <button type="button" id="notificacoes-agora-nao" class="botao-secundario">Agora não</button>
     </div>
-    <p class="aviso">Sem spam: só encontros marcados por você, no máximo um aviso por dia. No iPhone, funciona com o aplicativo na tela inicial.</p>
+    <p class="aviso">Sem spam: no máximo um aviso por dia. No iPhone, adicione à tela inicial.</p>
   </section>
 
   <section id="sobre" aria-labelledby="titulo-sobre">
@@ -99,8 +99,7 @@
       <li class="cat-natureza">Natureza</li>
       <li class="cat-noite">Comida e noite</li>
     </ul>
-    <p><span class="etiqueta idade-14">14+</span> <strong>Idade mínima: 14 anos.</strong> De 14 a 17 anos: uso com ciência do responsável.</p>
-    <p class="aviso">Conteúdo real aparece com contagem real. Sem conteúdo real, a tela mostra <strong>exemplos rotulados</strong>.</p>
+    <p class="aviso">Sem conteúdo real, a tela mostra <strong>exemplos rotulados</strong>.</p>
   </section>
 
 
@@ -118,7 +117,7 @@
 
   <section id="buscar" aria-labelledby="titulo-buscar">
     <h2 id="titulo-buscar">Buscar na cidade</h2>
-    <p>Busque encontros, estabelecimentos e pontos turísticos. Sem acento também funciona.</p>
+    <p>Encontros, estabelecimentos e pontos turísticos. Sem acento também funciona.</p>
     <label for="campo-busca">O que você procura?
       <input type="search" id="campo-busca" placeholder="Ex.: café, praça, padaria, rimas…" autocomplete="off" maxlength="60">
     </label>
@@ -126,7 +125,7 @@
       <button type="button" id="perto-de-mim" aria-pressed="false">📍 Perto de mim</button>
       <button type="button" id="limpar-busca" class="botao-secundario" hidden>Limpar busca</button>
     </div>
-    <p class="aviso">“Perto de mim” pede sua localização só ao tocar, ordena por distância e não guarda nada no servidor. Toque de novo para desligar.</p>
+    <p class="aviso">“Perto de mim” usa sua localização só ao tocar e não guarda nada. Toque de novo para desligar.</p>
     <p id="perto-msg" class="aviso" role="status"></p>
     <p id="busca-msg" class="aviso" role="status"></p>
     <p id="compartilhar-msg" class="aviso" role="status"></p>
@@ -146,7 +145,7 @@
     <label><input type="checkbox" id="lembretes-ativar"> Lembrar encontros que marquei</label>
     <p id="lembretes-msg" class="aviso" role="status"></p>
     <div id="lista-lembretes" class="grade" aria-live="polite"></div>
-    <p class="aviso">Gratuito e sem spam: com login e permissão, o lembrete chega mesmo com o aplicativo fechado. No iPhone, adicione o aplicativo à tela inicial.</p>
+    <p class="aviso">Gratuito e sem spam. No iPhone, adicione à tela inicial.</p>
   </section>
 
   <section id="agenda" aria-labelledby="titulo-agenda">
@@ -174,7 +173,7 @@
       <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="natureza">Natureza</button>
       <button type="button" class="filtro-tipo" aria-pressed="false" data-tipo="noite">Comida e noite</button>
     </div>
-    <p class="aviso">Classificação: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong> ou <strong>18+</strong>. Sem faixa declarada, 16+ e 18+ ficam ocultos.</p>
+    <p class="aviso">Selos: <strong>Livre</strong>, <strong>14+</strong>, <strong>16+</strong>, <strong>18+</strong>.</p>
     <div id="lista-roles" aria-live="polite" aria-busy="true"></div>
     <p id="roles-fonte" class="aviso" role="status"></p>
     <p id="roles-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum encontro neste filtro.</p>
@@ -211,7 +210,7 @@
 
   <section id="mapa" aria-labelledby="titulo-mapa">
     <h2 id="titulo-mapa">Mapa da cidade</h2>
-    <p>Abra Uruguaiana no mapa:</p>
+    <p>Veja a cidade no mapa.</p>
     <p><a class="botao-link" href="https://www.openstreetmap.org/search?query=Uruguaiana%2C%20RS" target="_blank" rel="noopener noreferrer">Abrir o mapa de Uruguaiana</a></p>
   </section>
 
@@ -256,7 +255,7 @@
       </label>
       <label class="check"><input type="checkbox" name="bebida"> Vai ter bebida alcoólica (classifica como 18+)</label>
       <button type="submit" class="botao-principal">Publicar anúncio — R$ 5</button>
-      <p class="aviso">De 14 a 17 anos: sem anúncio 16+/18+, de madrugada ou com bebida. Demonstração: sem cobrança e sem Pix. Não informe telefone, documento ou link.</p>
+      <p class="aviso">Demonstração: sem cobrança. Não informe telefone, documento ou link.</p>
       <p id="anuncio-msg" role="status"></p>
     </form>
   </section>
@@ -281,7 +280,7 @@
     </fieldset>
     <div class="cartao">
       <h3>Entrar com Google</h3>
-      <p class="meta">Entre com sua conta Google. Antes, escolha o tipo de conta e declare sua faixa etária. Empresa: somente 18+.</p>
+      <p class="meta">Escolha o tipo de conta e declare a faixa etária. Empresa: somente 18+.</p>
       <div id="sessao-google" hidden>
         <p><strong id="sessao-nome"></strong></p>
         <p class="meta" id="sessao-email"></p>
@@ -320,13 +319,20 @@
     </form>
   </section>
 
+  <section id="minhas-fotos" aria-labelledby="titulo-minhas-fotos" hidden>
+    <h2 id="titulo-minhas-fotos">Minhas fotos enviadas</h2>
+    <p class="aviso">Foto enviada fica oculta até a aprovação. Depois aparece no card, com crédito.</p>
+    <div id="lista-minhas-fotos" class="grade" aria-live="polite"></div>
+    <p id="minhas-fotos-msg" class="aviso" role="status"></p>
+  </section>
+
   <section id="privacidade" aria-labelledby="titulo-privacidade">
     <h2 id="titulo-privacidade">Privacidade e segurança</h2>
-    <p>O aplicativo <strong>não pede senha, documento nem pagamento</strong>. Com Google, o servidor recebe nome e e-mail para criar a conta. Marcações em exemplos ficam no aparelho; em conteúdo real, ficam no servidor para a contagem.</p>
+    <p>Sem senha, documento ou pagamento. Com Google, nome e e-mail criam sua conta.</p>
     <p>Se pedirem senha, código ou Pix em nome do aplicativo, desconfie.</p>
-    <p><strong>Proteção de adolescentes:</strong> sem chat e sem contato privado entre adultos e menores. Denúncia envolvendo menor é prioridade máxima.</p>
+    <p><strong>Adolescentes:</strong> sem chat nem contato privado com adultos. Denúncia envolvendo menor é prioridade máxima.</p>
     <p>Leia: <a href="privacidade.html">Política de privacidade</a> · <a href="termos.html">Termos e regras</a></p>
-    <p><strong>Seus dados:</strong> baixe uma cópia dos dados do aparelho e, com login Google, da conta. Senha e código nunca entram no arquivo.</p>
+    <p><strong>Seus dados:</strong> baixe uma cópia. Senha e código nunca entram no arquivo.</p>
     <div class="acoes">
       <button type="button" id="baixar-dados" class="botao-secundario">Baixar meus dados</button>
       <button type="button" id="apagar-dados" class="botao-secundario">Apagar meus dados deste aparelho</button>
@@ -379,6 +385,11 @@
         <div id="admin-avaliacoes"></div>
       </article>
       <article class="cartao">
+        <h3>Fotos pendentes</h3>
+        <p class="meta">Confira a foto e a autorização. Aprovada, ela aparece no card com crédito.</p>
+        <div id="admin-fotos"></div>
+      </article>
+      <article class="cartao">
         <h3>Conteúdo</h3>
         <p class="meta">Remover encontro ou evento que não deveria estar no ar.</p>
         <div id="admin-conteudo"></div>
@@ -411,6 +422,28 @@
       <button type="submit" id="avaliacao-enviar" class="botao-principal">Enviar para aprovação</button>
     </div>
     <p id="avaliacao-msg" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="dialogo-foto" aria-labelledby="titulo-foto" aria-describedby="foto-descricao">
+  <h2 id="titulo-foto">Enviar foto</h2>
+  <p id="foto-alvo" class="meta"></p>
+  <p id="foto-descricao" class="aviso">Foto de fachada ou do local, reduzida no aparelho. Fica oculta até a aprovação. Envio somente para maiores de 18 anos.</p>
+  <form id="form-foto" autocomplete="off">
+    <label>Foto do local
+      <input type="file" id="foto-arquivo" accept="image/jpeg,image/png,image/webp" required>
+    </label>
+    <img id="foto-previa" class="foto-previa" alt="Prévia da foto escolhida" hidden>
+    <label>Crédito da foto
+      <input id="foto-credito" maxlength="100" required placeholder="Ex.: foto enviada pelo estabelecimento">
+    </label>
+    <label class="check"><input type="checkbox" id="foto-autorizacao" required> Tenho autorização para publicar esta foto, com o crédito acima.</label>
+    <label class="check"><input type="checkbox" id="foto-sem-menor" required> Não há menor de 18 anos identificável na foto.</label>
+    <div class="acoes">
+      <button type="button" id="foto-cancelar" class="botao-secundario">Cancelar</button>
+      <button type="submit" id="foto-enviar" class="botao-principal">Enviar para aprovação</button>
+    </div>
+    <p id="foto-msg" role="status"></p>
   </form>
 </dialog>
 
