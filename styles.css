@@ -484,3 +484,22 @@ img{max-width:100%}
 .topo h1{overflow-wrap:anywhere}
 .grade{grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr))}
 .topo-acoes{flex-wrap:wrap}
+
+/* Administrador no celular: fila única de aprovação (2027-01-02). */
+.admin-fila{margin-top:1rem;border-color:#d97706}
+.admin-filtros{display:flex;gap:.45rem;overflow-x:auto;padding:.35rem 0 .6rem;scrollbar-width:none}
+.admin-filtros::-webkit-scrollbar{display:none}
+.admin-filtros button{flex:none;min-height:2.75rem;border:1px solid var(--borda);border-radius:999px;
+  background:#ffffff;color:var(--suave);padding:.55rem .9rem;font:inherit;font-weight:800;cursor:pointer}
+.admin-filtros button.ativo{background:var(--ambar);color:#172033;border-color:var(--ambar)}
+.admin-busca{margin:.2rem 0 .8rem}
+.admin-busca input{width:100%}
+.admin-fila-item{margin:0 0 .8rem}
+.admin-fila-tipo{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:.78rem}
+#admin .acoes button.admin-aprovar{background:#dcfce7;border-color:#16a34a;color:#14532d}
+#admin .acoes button.admin-recusar{background:#ffffff;border-color:#e11d48;color:#9f1239}
+.admin-historico{margin:.3rem 0;padding-left:1.2rem;line-height:1.6}
+html[data-tema="escuro"] .admin-filtros button{background:#1a2948;color:var(--suave)}
+html[data-tema="escuro"] .admin-filtros button.ativo{background:var(--ambar);color:#172033}
+html[data-tema="escuro"] #admin .acoes button.admin-aprovar{background:#14532d;border-color:#4ade80;color:#dcfce7}
+html[data-tema="escuro"] #admin .acoes button.admin-recusar{background:#1a2948;border-color:#fb7185;color:#fecdd3}

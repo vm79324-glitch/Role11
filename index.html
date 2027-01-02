@@ -660,6 +660,24 @@
     <h2 id="titulo-admin">Administrador</h2>
     <p class="aviso">Área do administrador. Cada ação é conferida no servidor e registrada.</p>
     <button type="button" id="admin-atualizar" class="botao-secundario">Atualizar listas</button>
+    <article class="cartao admin-fila" aria-labelledby="titulo-admin-fila">
+      <h3 id="titulo-admin-fila">Precisa da tua aprovação</h3>
+      <p class="meta" id="admin-fila-resumo">Carregando pendências…</p>
+      <div class="admin-filtros" role="group" aria-label="Filtrar pendências">
+        <button type="button" data-admin-filtro="tudo" class="ativo">Tudo</button>
+        <button type="button" data-admin-filtro="denuncias">Denúncias</button>
+        <button type="button" data-admin-filtro="eventos">Eventos</button>
+        <button type="button" data-admin-filtro="avaliacoes">Avaliações</button>
+        <button type="button" data-admin-filtro="fotos">Fotos</button>
+        <button type="button" data-admin-filtro="empresas">Empresas</button>
+      </div>
+      <label class="admin-busca">Buscar na fila
+        <input id="admin-busca" type="search" autocomplete="off" placeholder="Nome, local ou motivo">
+      </label>
+      <div id="admin-fila"></div>
+      <h4>Decisões recentes neste aparelho</h4>
+      <div id="admin-historico"></div>
+    </article>
     <div id="admin-resumo" class="grade" aria-label="Resumo do aplicativo"></div>
     <div class="grade">
       <article class="cartao">

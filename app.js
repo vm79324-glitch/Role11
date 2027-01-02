@@ -1478,6 +1478,7 @@ document.getElementById("apagar-dados").addEventListener("click", () => {
     localStorage.removeItem("bora-uruguaiana-faixa-etaria");
     localStorage.removeItem("conecta-clima-cache");
     localStorage.removeItem("conecta-fronteira-cache");
+    localStorage.removeItem("conecta-admin-historico");
     if (typeof window.temaVoltarAoAparelho === "function") window.temaVoltarAoAparelho();
     if (typeof window.idiomaVoltarAoAparelho === "function") window.idiomaVoltarAoAparelho();
   } catch (e) { /* sem armazenamento */ }
@@ -1952,8 +1953,145 @@ function itemAdmin(titulo, detalhe, botoes) {
     (botoes ? `<div class="acoes">${botoes}</div>` : "") + `</article>`;
 }
 function botaoAdmin(acao, id, rotulo) {
-  return `<button type="button" data-admin-acao="${escapar(acao)}" data-admin-id="${escapar(id)}">${escapar(rotulo)}</button>`;
+  const classe = /aprovar|ativar|resolver|desbloquear/.test(acao) ? "admin-aprovar"
+    : /recusar|descartar|desativar|remover|bloquear/.test(acao) ? "admin-recusar" : "";
+  return `<button type="button" class="${classe}" data-admin-acao="${escapar(acao)}" data-admin-id="${escapar(id)}">${escapar(rotulo)}</button>`;
 }
+/* Fila única do administrador: reúne só o que espera decisão, na ordem
+   de urgência. Os dados vêm das mesmas listas conferidas no servidor;
+   aqui não entra nome de autor nem contato. O histórico curto fica só
+   neste aparelho, sem título nem dado pessoal. */
+let dadosAdmin = {};
+let filtroFilaAdmin = "tudo";
+let buscaFilaAdmin = "";
+const CHAVE_HISTORICO_ADMIN = "conecta-admin-historico";
+const ROTULOS_FILA_ADMIN = { denuncias: "Denúncias", eventos: "Eventos",
+  avaliacoes: "Avaliações", fotos: "Fotos", empresas: "Empresas" };
+function semAcentoAdmin(texto) {
+  return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+function historicoAdmin() {
+  try {
+    const lista = JSON.parse(localStorage.getItem(CHAVE_HISTORICO_ADMIN) || "[]");
+    return Array.isArray(lista) ? lista.filter(i => i && i.texto && i.em).slice(0, 8) : [];
+  } catch (e) { return []; }
+}
+function registrarDecisaoAdmin(acao) {
+  const textos = {
+    "denuncia-resolver": "Denúncia resolvida", "denuncia-descartar": "Denúncia descartada",
+    "candidato-aprovar": "Evento oficial aprovado", "candidato-recusar": "Evento oficial recusado",
+    "avaliacao-aprovar": "Avaliação aprovada", "avaliacao-recusar": "Avaliação não aprovada",
+    "foto-aprovar": "Foto aprovada", "foto-recusar": "Foto não aprovada",
+    "empresa-aprovar": "Empresa aprovada", "empresa-recusar": "Empresa recusada",
+    "empresa-ativar": "Empresa ativada para o público",
+    "empresa-desativar": "Empresa ocultada do público",
+    "bloquear": "Usuário bloqueado", "desbloquear": "Usuário desbloqueado",
+    "evento-remover": "Encontro removido"
+  };
+  if (!textos[acao]) return;
+  try {
+    const lista = [{ texto: textos[acao], em: new Date().toISOString() },
+      ...historicoAdmin()].slice(0, 8);
+    localStorage.setItem(CHAVE_HISTORICO_ADMIN, JSON.stringify(lista));
+  } catch (e) { /* sem armazenamento */ }
+  desenharHistoricoAdmin();
+}
+function desenharHistoricoAdmin() {
+  const elemento = document.getElementById("admin-historico");
+  if (!elemento) return;
+  const lista = historicoAdmin();
+  elemento.innerHTML = lista.length ? "<ul class=\"admin-historico\">" + lista.map(i =>
+    `<li>${escapar(i.texto)} <span class="meta">· ${escapar(new Date(i.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</span></li>`
+  ).join("") + "</ul>"
+    : "<p class='meta'>Nenhuma decisão registrada neste aparelho ainda.</p>";
+}
+function itensFilaAdmin() {
+  const itens = [];
+  const add = (tipo, prioridade, titulo, detalhe, botoes, extra) =>
+    itens.push({ tipo, prioridade, titulo, detalhe, botoes, extra: extra || "",
+      busca: semAcentoAdmin([ROTULOS_FILA_ADMIN[tipo], titulo, detalhe].join(" ")) });
+  (dadosAdmin["admin-denuncias"] || []).slice()
+    .sort((a, b) => (b.reason === "abuso_menor") - (a.reason === "abuso_menor"))
+    .forEach(d => add("denuncias", d.reason === "abuso_menor" ? 0 : 1,
+      (d.reason === "abuso_menor" ? "PRIORIDADE MÁXIMA — " : "") +
+        (MOTIVOS_DENUNCIA[d.reason] || "Denúncia"),
+      [d.target_type, d.details || "sem detalhes"].filter(Boolean).join(" · "),
+      botaoAdmin("denuncia-resolver", d.id, "Resolver") +
+      botaoAdmin("denuncia-descartar", d.id, "Descartar")));
+  (dadosAdmin["admin-candidatos"] || []).forEach(c => add("eventos", 2,
+    c.title || "Evento sem título",
+    [c.starts_at ? new Date(c.starts_at).toLocaleString("pt-BR") : "sem data",
+     c.location_text, c.age_rating ? c.age_rating + "+" : "Livre",
+     "Fonte: " + (c.source_name || "oficial")].filter(Boolean).join(" · "),
+    botaoAdmin("candidato-aprovar", c.id, "Aprovar e publicar") +
+    botaoAdmin("candidato-recusar", c.id, "Recusar"),
+    c.source_url ? `<p class="meta"><a href="${escapar(c.source_url)}" target="_blank" rel="noopener noreferrer">Conferir na fonte oficial</a></p>` : ""));
+  (dadosAdmin["admin-avaliacoes"] || []).forEach(a => add("avaliacoes", 3,
+    "★".repeat(Math.max(1, Math.min(5, Number(a.rating) || 0))) + " — " + (a.target_name || "Local"),
+    [a.comment || "Sem comentário", a.author_age_band].filter(Boolean).join(" · "),
+    botaoAdmin("avaliacao-aprovar", a.id, "Aprovar") +
+    botaoAdmin("avaliacao-recusar", a.id, "Não aprovar")));
+  (dadosAdmin["admin-fotos"] || []).forEach(f => add("fotos", 4,
+    "Foto — " + (f.target_name || "Local"),
+    "Crédito: " + (f.credit || "não informado") + " · autorização declarada",
+    botaoAdmin("foto-aprovar", f.id, "Aprovar foto") +
+    botaoAdmin("foto-recusar", f.id, "Não aprovar"),
+    `<img class="admin-foto-img" data-foto-pendente="${escapar(f.storage_path)}" alt="Foto enviada de ${escapar(f.target_name || "local")}">`));
+  (dadosAdmin["admin-empresas"] || []).forEach(e => add("empresas", 5,
+    e.name || "Empresa sem nome",
+    ["Empresa nova", e.category, e.neighborhood].filter(Boolean).join(" · "),
+    botaoAdmin("empresa-aprovar", e.id, "Aprovar") +
+    botaoAdmin("empresa-recusar", e.id, "Recusar")));
+  (dadosAdmin["admin-contratos"] || [])
+    .filter(e => e.status === "approved" && !e.public_visible)
+    .forEach(e => add("empresas", 6, e.name || "Empresa sem nome",
+      ["Oculta — aguardando contrato", e.category, e.neighborhood].filter(Boolean).join(" · "),
+      botaoAdmin("empresa-ativar", e.id, "Ativar após contrato")));
+  return itens.sort((a, b) => a.prioridade - b.prioridade);
+}
+function desenharFilaAdmin() {
+  const elemento = document.getElementById("admin-fila");
+  const resumo = document.getElementById("admin-fila-resumo");
+  if (!elemento) return;
+  const itens = itensFilaAdmin();
+  const contagens = { tudo: itens.length };
+  Object.keys(ROTULOS_FILA_ADMIN).forEach(tipo =>
+    contagens[tipo] = itens.filter(i => i.tipo === tipo).length);
+  document.querySelectorAll("[data-admin-filtro]").forEach(botao => {
+    const tipo = botao.dataset.adminFiltro;
+    const rotulo = tipo === "tudo" ? "Tudo" : ROTULOS_FILA_ADMIN[tipo];
+    botao.textContent = rotulo + " (" + (contagens[tipo] || 0) + ")";
+    botao.classList.toggle("ativo", filtroFilaAdmin === tipo);
+    botao.setAttribute("aria-pressed", filtroFilaAdmin === tipo ? "true" : "false");
+  });
+  if (resumo) resumo.textContent = itens.length
+    ? itens.length + (itens.length === 1 ? " item esperando" : " itens esperando") +
+      " a tua decisão. Denúncia de menor vem primeiro."
+    : "Nada esperando aprovação agora. 🎉";
+  const termo = semAcentoAdmin(buscaFilaAdmin.trim());
+  const visiveis = itens.filter(i =>
+    (filtroFilaAdmin === "tudo" || i.tipo === filtroFilaAdmin) &&
+    (!termo || i.busca.includes(termo)));
+  elemento.innerHTML = visiveis.length ? visiveis.map(i =>
+    `<article class="cartao admin-fila-item"><p class="meta admin-fila-tipo">${escapar(ROTULOS_FILA_ADMIN[i.tipo])}</p>` +
+    `<h4>${escapar(i.titulo)}</h4>${i.extra}<p class="meta">${escapar(i.detalhe)}</p>` +
+    `<div class="acoes">${i.botoes}</div></article>`).join("")
+    : "<p class='meta'>" + (itens.length
+      ? "Nada nesta busca ou filtro." : "Fila vazia. Bom trabalho!") + "</p>";
+  desenharHistoricoAdmin();
+  mostrarFotosPendentesAdmin();
+}
+document.addEventListener("click", evento => {
+  const botao = evento.target.closest("[data-admin-filtro]");
+  if (!botao) return;
+  filtroFilaAdmin = botao.dataset.adminFiltro;
+  desenharFilaAdmin();
+});
+document.addEventListener("input", evento => {
+  if (evento.target.id !== "admin-busca") return;
+  buscaFilaAdmin = evento.target.value;
+  desenharFilaAdmin();
+});
 /* Cada lista do administrador carrega separada: se uma falhar (por exemplo,
    uma tabela ainda sendo aplicada no servidor), as outras continuam na tela
    e só a lista com problema mostra o aviso. */
@@ -2084,6 +2222,7 @@ async function carregarAdmin() {
       const elemento = document.getElementById(secao.id);
       if (!elemento) return;
       if (resultado.status === "fulfilled" && Array.isArray(resultado.value)) {
+        dadosAdmin[secao.id] = resultado.value;
         elemento.innerHTML = resultado.value.length
           ? secao.desenhar(resultado.value)
           : "<p class='meta'>" + escapar(secao.vazio) + "</p>";
@@ -2096,6 +2235,7 @@ async function carregarAdmin() {
         ) + "</p>";
       }
     });
+    desenharFilaAdmin();
     mostrarFotosPendentesAdmin();
     if (msg) {
       if (!falhas.length) msg.textContent = "Listas atualizadas do servidor.";
@@ -2160,6 +2300,7 @@ document.addEventListener("click", async evento => {
     await chamarBackend("/rest/v1/rpc/" + acao.rpc, {
       metodo: "POST", autenticado: true, corpo: acao.corpo(id)
     });
+    registrarDecisaoAdmin(botao.dataset.adminAcao);
     if (msg) msg.textContent = "Feito. A ação ficou registrada no servidor.";
     await carregarAdmin();
     carregarDadosReais();
@@ -3045,6 +3186,7 @@ async function moderarFotoAdmin(botao, id, aprovar) {
       const antigo = String(resultado.url_anterior).split("/app-images/")[1];
       if (antigo) await apagarObjetoFoto("app-images", antigo);
     }
+    registrarDecisaoAdmin(aprovar ? "foto-aprovar" : "foto-recusar");
     if (msg) msg.textContent = aprovar ? "Foto aprovada e publicada no card." : "Foto não aprovada e arquivo apagado.";
     await carregarAdmin();
     await carregarDadosReais(); desenharTudo();
