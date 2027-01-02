@@ -36,6 +36,7 @@ p{line-height:1.55}
 .cartao h3,.cartao h4{margin:.1rem 0 .45rem;font-size:1.12rem}
 .meta{color:var(--suave);font-size:.93rem;margin:.25rem 0}
 .etiqueta{display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.78rem;font-weight:700;color:#172033}
+.etiqueta.quando{background:#172033;color:#ffffff}
 .foto{height:8.5rem;border-radius:.7rem;display:flex;align-items:flex-end;padding:.6rem;margin-bottom:.7rem;
   background:linear-gradient(140deg,#dbeafe,#ede9fe 55%,#fce7f3);color:#334155;font-size:.85rem;font-weight:600}
 .acoes{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem}

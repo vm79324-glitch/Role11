@@ -388,21 +388,56 @@ function sincronizarFiltros(seletor, ativo) {
 let filtroPeriodo = "todos";
 let filtroTipo = "todos";
 
+/* Encontro passado some da tela (lista e busca), sem apagar o registro no
+   servidor: o histórico continua na página do administrador. Sem data de
+   término, vale o fim do dia do início; encontro de vários dias fica até
+   o último dia. Sem data conhecida, continua visível. */
+function encontroAtual(r, agora) {
+  return !r.fim || r.fim > (agora || Date.now());
+}
+function partesDataUruguaiana(instante) {
+  const partes = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo",
+    day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(new Date(instante));
+  const valor = tipo => Number(partes.find(p => p.type === tipo).value);
+  return { dia: valor("day"), mes: valor("month"), ano: valor("year") };
+}
+function numeroDoDiaUruguaiana(instante) {
+  const p = partesDataUruguaiana(instante);
+  return Date.UTC(p.ano, p.mes - 1, p.dia) / 86400000;
+}
+function seloQuando(r, agora) {
+  if (!r.inicio) return "";
+  const diferenca = numeroDoDiaUruguaiana(r.inicio) -
+    numeroDoDiaUruguaiana(agora || Date.now());
+  if (diferenca <= 0) return "Hoje";
+  if (diferenca === 1) return "Amanhã";
+  const p = partesDataUruguaiana(r.inicio);
+  return String(p.dia).padStart(2, "0") + "/" + String(p.mes).padStart(2, "0");
+}
+
 function desenharRoles() {
-  const reais = Array.isArray(dadosReais.roles) && dadosReais.roles.length ? dadosReais.roles : null;
+  const agora = Date.now();
+  const reaisAtuais = Array.isArray(dadosReais.roles)
+    ? dadosReais.roles.filter(r => encontroAtual(r, agora))
+        .sort((a, b) => (a.inicio || Infinity) - (b.inicio || Infinity))
+    : [];
+  const reais = reaisAtuais.length ? reaisAtuais : null;
   avisoFonte("roles-fonte", reais
     ? "Encontros reais, com contagem real."
     : "Sem encontro real no momento. Abaixo, exemplos rotulados.");
-  const todos = (reais || ROLES_EXEMPLO).concat(estado.anuncios);
+  const todos = (reais || ROLES_EXEMPLO)
+    .concat(estado.anuncios.filter(r => encontroAtual(r, agora)));
   const visiveis = todos.filter(r => podeVerIdade(r.idade) &&
     (filtroPeriodo === "todos" || r.periodo === filtroPeriodo) &&
     (filtroTipo === "todos" || r.tipo === filtroTipo) &&
-    combinaBusca(r.titulo, r.local, r.horario, TIPOS[r.tipo], PERIODOS[r.periodo]));
+    combinaBusca(r.titulo, r.local, r.horario, TIPOS[r.tipo], PERIODOS[r.periodo],
+      seloQuando(r, agora)));
   document.getElementById("lista-roles").innerHTML = visiveis.map(r => `
     <article class="cartao">
       <span class="etiqueta cat-${escapar(r.tipo)}">${escapar(TIPOS[r.tipo] || "")}</span>
       <span class="etiqueta periodo-${escapar(r.periodo)}">${escapar(PERIODOS[r.periodo] || "")}</span>
       ${seloIdade(r.idade)}
+      ${seloQuando(r, agora) ? `<span class="etiqueta quando">${escapar(seloQuando(r, agora))}</span>` : ""}
       <h3>${escapar(r.titulo)}</h3>
       <p class="meta">${escapar(r.local)}</p>
       <p class="meta">${escapar(r.horario)}</p>
@@ -1251,14 +1286,42 @@ function idadeDoServidor(linha, padrao) {
     return idadeSegura(linha.age_rating);
   return padrao;
 }
+function instanteDoServidor(valor, fimDoDia) {
+  if (!valor) return null;
+  const texto = String(valor).trim();
+  /* Data sem hora vale no fuso de Uruguaiana: início ao meio-dia (só para
+     ordenar e selar) e término no fim daquele dia. */
+  const instante = /^\d{4}-\d{2}-\d{2}$/.test(texto)
+    ? Date.parse(texto + (fimDoDia ? "T23:59:59-03:00" : "T12:00:00-03:00"))
+    : Date.parse(texto);
+  return Number.isFinite(instante) ? instante : null;
+}
+function fimDoDiaUruguaiana(instante) {
+  const p = partesDataUruguaiana(instante);
+  const data = p.ano + "-" + String(p.mes).padStart(2, "0") + "-" +
+    String(p.dia).padStart(2, "0");
+  return instanteDoServidor(data, true);
+}
+function datasDoEncontro(linha) {
+  const inicio = instanteDoServidor(linha.starts_at) ||
+    instanteDoServidor(linha.date);
+  const fim = instanteDoServidor(linha.ends_at, true) ||
+    (inicio ? fimDoDiaUruguaiana(inicio) : null);
+  return { inicio, fim };
+}
 function horarioDoServidor(linha) {
-  const bruto = linha.starts_at || linha.date || "";
-  const quando = bruto ? new Date(bruto) : null;
-  if (quando && !isNaN(quando)) {
-    return quando.toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit",
+  const quando = instanteDoServidor(linha.starts_at);
+  if (quando) {
+    return new Date(quando).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit",
       hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
   }
-  return textoLimpo(String(linha.time || linha.date || "Horário a confirmar"), 40);
+  if (linha.time) return textoLimpo(String(linha.time), 40);
+  const data = instanteDoServidor(linha.date);
+  if (data) {
+    return new Date(data).toLocaleDateString("pt-BR", { weekday: "short",
+      day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+  }
+  return "Horário a confirmar";
 }
 async function lerTabelaReal(caminhos) {
   let ultimoErro = null;
@@ -1305,8 +1368,8 @@ async function carregarDadosReais() {
   estadoCarregamento(true, "Carregando conteúdo…", dadosComErro);
   const [eventos, empresas, lugares, contEventos, contLugares] = await Promise.allSettled([
     lerTabelaReal([
-      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,date,time,status,age_rating,has_alcohol&status=eq.published&order=starts_at.asc.nullslast&limit=100",
-      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
+      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status,age_rating,has_alcohol&status=eq.published&order=starts_at.asc.nullslast&limit=100",
+      "/rest/v1/events?select=id,title,category,period,location_text,place,description,note,starts_at,ends_at,date,time,status&status=eq.published&order=starts_at.asc.nullslast&limit=100"
     ]),
     lerTabelaReal([
       "/rest/v1/businesses?select=id,name,category,categoria_rotulo,neighborhood,description,address_text,status,age_rating,has_alcohol,phone,hours_text,periodo,horarios,photo_url,photo_credit,photo_status,source_url,verified_at&status=eq.approved&order=name.asc&limit=100",
@@ -1336,6 +1399,7 @@ async function carregarDadosReais() {
         periodo,
         local: textoLimpo(String(linha.location_text || linha.place || "Uruguaiana"), 110),
         horario: horarioDoServidor(linha),
+        ...datasDoEncontro(linha),
         idade: idadeDoServidor(linha, periodo === "madrugada" ? 18 : 14),
         vao: contagem.vao, interesse: contagem.interesse };
     }).filter(Boolean);
