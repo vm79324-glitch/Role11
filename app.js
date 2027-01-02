@@ -242,6 +242,13 @@ function escapar(texto) {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
+/* Só link HTTPS válido vindo do servidor; bloqueia javascript:, data: etc. */
+function urlSegura(valor) {
+  try {
+    const u = new URL(String(valor || ""));
+    return u.protocol === "https:" && !u.username && !u.password ? u.href : "";
+  } catch (e) { return ""; }
+}
 
 /* Dados reais do servidor (null = ainda não carregou ou não há dado real;
    nesse caso a tela usa os exemplos rotulados). */
@@ -2025,7 +2032,7 @@ function itensFilaAdmin() {
      "Fonte: " + (c.source_name || "oficial")].filter(Boolean).join(" · "),
     botaoAdmin("candidato-aprovar", c.id, "Aprovar e publicar") +
     botaoAdmin("candidato-recusar", c.id, "Recusar"),
-    c.source_url ? `<p class="meta"><a href="${escapar(c.source_url)}" target="_blank" rel="noopener noreferrer">Conferir na fonte oficial</a></p>` : ""));
+    urlSegura(c.source_url) ? `<p class="meta"><a href="${escapar(urlSegura(c.source_url))}" target="_blank" rel="noopener noreferrer">Conferir na fonte oficial</a></p>` : ""));
   (dadosAdmin["admin-avaliacoes"] || []).forEach(a => add("avaliacoes", 3,
     "★".repeat(Math.max(1, Math.min(5, Number(a.rating) || 0))) + " — " + (a.target_name || "Local"),
     [a.comment || "Sem comentário", a.author_age_band].filter(Boolean).join(" · "),
@@ -2164,7 +2171,7 @@ const SECOES_ADMIN = [
       `<article class="cartao"><h4>${escapar(c.title || "Evento sem título")}</h4>` +
       `<p class="meta">${escapar([c.starts_at ? new Date(c.starts_at).toLocaleString("pt-BR") : "sem data", c.location_text, (c.age_rating ? c.age_rating + "+" : "Livre")].filter(Boolean).join(" · "))}</p>` +
       `<p class="meta">${escapar(c.summary || "")}</p>` +
-      `<p class="meta">Fonte: <a href="${escapar(c.source_url || "#")}" target="_blank" rel="noopener noreferrer">${escapar(c.source_name || "fonte oficial")}</a></p>` +
+      `<p class="meta">Fonte: <a href="${escapar(urlSegura(c.source_url) || "#")}" target="_blank" rel="noopener noreferrer">${escapar(c.source_name || "fonte oficial")}</a></p>` +
       `<div class="acoes">${botaoAdmin("candidato-aprovar", c.id, "Aprovar e publicar")}` +
       `${botaoAdmin("candidato-recusar", c.id, "Recusar")}</div></article>`
     ).join("") },
@@ -2179,7 +2186,8 @@ const SECOES_ADMIN = [
     ).join("") }
 ];
 const RESUMO_ADMIN = [
-  ["usuarios", "Usuários"], ["encontros_publicados", "Encontros publicados"],
+  ["usuarios", "Usuários"], ["usuarios_bloqueados", "Usuários bloqueados"],
+  ["candidatos_pendentes", "Eventos oficiais pendentes"], ["encontros_publicados", "Encontros publicados"],
   ["empresas_ocultas", "Empresas ocultas"], ["empresas_ativas", "Empresas ativas"],
   ["empresas_pendentes", "Empresas pendentes"],
   ["denuncias_abertas", "Denúncias abertas"],
@@ -2187,7 +2195,8 @@ const RESUMO_ADMIN = [
   ["avaliacoes_pendentes", "Avaliações pendentes"],
   ["avaliacoes_aprovadas", "Avaliações aprovadas"],
   ["fotos_pendentes", "Fotos pendentes"], ["fotos_aprovadas", "Fotos aprovadas"],
-  ["favoritos", "Favoritos"], ["interesses", "Interesses marcados"]
+  ["favoritos", "Favoritos"], ["interesses", "Interesses marcados"],
+  ["banco_mb", "Banco de dados (MB)"]
 ];
 function desenharResumoAdmin(resumo) {
   const elemento = document.getElementById("admin-resumo");
@@ -2196,6 +2205,7 @@ function desenharResumoAdmin(resumo) {
     elemento.innerHTML = "<p class='meta'>Resumo indisponível. Tente atualizar.</p>";
     return;
   }
+  resumo.banco_mb = Math.round(Number(resumo.banco_bytes || 0) / 1048576);
   elemento.innerHTML = RESUMO_ADMIN.map(([chave, rotulo]) =>
     `<article class="cartao"><h3>${Number(resumo[chave] || 0)}</h3>` +
     `<p class="meta">${escapar(rotulo)}</p></article>`).join("");
@@ -2493,9 +2503,9 @@ async function carregarDadosReais() {
         endereco: textoLimpo(String(linha.address_text || ""), 140) +
           (linha.neighborhood ? " — " + textoLimpo(String(linha.neighborhood), 60) : ""),
         telefone: textoLimpo(String(linha.phone || ""), 30),
-        foto: linha.photo_status === "approved" && /^https:\/\//.test(String(linha.photo_url || "")) ? String(linha.photo_url) : "",
+        foto: linha.photo_status === "approved" ? urlSegura(linha.photo_url) : "",
         fotoCredito: textoLimpo(String(linha.photo_credit || ""), 100),
-        fonte: /^https:\/\//.test(String(linha.source_url || "")) ? String(linha.source_url) : "",
+        fonte: urlSegura(linha.source_url),
         coord: coordenadaSegura(linha.latitude, linha.longitude),
         horario: textoLimpo(String(linha.hours_text || ""), 160) ||
           "Horário a confirmar com o estabelecimento" };
@@ -2513,7 +2523,7 @@ async function carregarDadosReais() {
         detalhe: textoLimpo(String(linha.detail || linha.note || linha.tag || "Ponto de Uruguaiana"), 180),
         local: textoLimpo(String(linha.location_text || linha.address || linha.area || ""), 110),
         coord: coordenadaSegura(linha.lat, linha.lng),
-        foto: linha.photo_status === "approved" && /^https:\/\//.test(String(linha.photo_url || "")) ? String(linha.photo_url) : "",
+        foto: linha.photo_status === "approved" ? urlSegura(linha.photo_url) : "",
         fotoCredito: textoLimpo(String(linha.photo_credit || ""), 100),
         vao: contagem.vao, interesse: contagem.interesse };
     }).filter(Boolean);
@@ -2932,13 +2942,13 @@ window.addEventListener("online", () => { if (dadosComErro) carregarDadosReais()
 function fotoAprovada(tipo, id, fotoReserva, creditoReserva) {
   const doServidor = dadosReais.fotos[tipo + ":" + id];
   if (doServidor) return doServidor;
-  if (fotoReserva && /^https:\/\//.test(fotoReserva))
-    return { id: "", url: fotoReserva, credito: creditoReserva || "" };
+  if (urlSegura(fotoReserva))
+    return { id: "", url: urlSegura(fotoReserva), credito: creditoReserva || "" };
   return null;
 }
 function blocoFoto(tipo, id, nome, fotoReserva, creditoReserva) {
   const foto = fotoAprovada(tipo, id, fotoReserva, creditoReserva);
-  if (!foto) return "";
+  if (!foto || !urlSegura(foto.url)) return "";
   return `<div class="foto foto-real"><img src="${escapar(foto.url)}" alt="Foto de ${escapar(nome)}" loading="lazy" decoding="async" width="640" height="360"></div>` +
     (foto.credito ? `<p class="meta foto-credito">Foto: ${escapar(foto.credito)}</p>` : "") +
     (foto.id ? `<div class="acoes"><button type="button" class="botao-denuncia" data-denunciar="photo" data-denuncia-id="${escapar(foto.id)}" data-denuncia-nome="foto de ${escapar(nome)}">Denunciar foto</button></div>` : "");

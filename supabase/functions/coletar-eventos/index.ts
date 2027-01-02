@@ -33,8 +33,10 @@ function dataFutura(texto: string): string | null {
   return d.toISOString();
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: segredoOk } = await supabase.rpc("cron_secret_ok", { p_secret: req.headers.get("x-cron-secret") ?? "" });
+  if (!segredoOk) return Response.json({ erro: "não autorizado" }, { status: 401 });
   const itens: unknown[] = []; const erros: string[] = [];
   for (const fonte of FONTES) {
     try {
