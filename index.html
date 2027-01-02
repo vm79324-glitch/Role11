@@ -75,6 +75,7 @@
     <a href="#agenda">Agenda da semana</a>
     <a href="#estabelecimentos">Estabelecimentos</a>
     <a href="#turismo">Pontos turísticos</a>
+    <a href="#roteiros">Roteiros</a>
     <a href="#anunciar">Anunciar</a>
   </nav>
 </header>
@@ -256,6 +257,68 @@
     <h2 id="titulo-arredores">Arredores</h2>
     <div id="lista-arredores" aria-live="polite" aria-busy="true" class="grade"></div>
     <p id="arredores-vazio" class="aviso estado-vazio" role="status" hidden>Nenhum lugar dos arredores nesta busca.</p>
+  </section>
+
+  <section id="roteiros" aria-labelledby="titulo-roteiros">
+    <h2 id="titulo-roteiros">Roteiros</h2>
+    <p>Três passeios curtos, só com lugares reais já cadastrados. Tempo é <strong>estimativa</strong>: confirme horários de visita no local.</p>
+    <div class="grade roteiros-grade">
+
+      <article class="cartao roteiro roteiro-centro">
+        <span class="etiqueta">A pé · Centro</span>
+        <h3>Centro histórico a pé</h3>
+        <p class="meta">🕐 Estimativa: 1h30 a 2h30, sem contar visitas internas.</p>
+        <ol class="roteiro-paradas">
+          <li><span>Catedral Diocesana Sant'Ana</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75707%2C-57.08426" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Catedral Diocesana Sant'Ana">Rota</a></li>
+          <li><span>Centro Cultural Dr. Pedro Marini</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75717%2C-57.08659" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até o Centro Cultural Dr. Pedro Marini">Rota</a></li>
+          <li><span>Museu Crioulo</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75713%2C-57.08687" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até o Museu Crioulo">Rota</a></li>
+          <li><span>Biblioteca Luiz Guilherme do Prado Veppo</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75715%2C-57.08789" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Biblioteca Luiz Guilherme do Prado Veppo">Rota</a></li>
+          <li><span>Praça Barão do Rio Branco</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.756248%2C-57.087259" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Praça Barão do Rio Branco">Rota</a></li>
+          <li><span>Teatro Municipal Rosalina Pandolfo Lisboa</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75596%2C-57.08814" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até o Teatro Municipal Rosalina Pandolfo Lisboa">Rota</a></li>
+          <li><span>Clube Comercial</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75573%2C-57.08881" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até o Clube Comercial">Rota</a></li>
+        </ol>
+        <p class="aviso">Paradas próximas, em ordem de caminhada. Museus e teatro podem estar fechados fora de horário de visita.</p>
+        <div class="acoes">
+          <a class="botao-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=-29.75707%2C-57.08426&amp;destination=-29.75573%2C-57.08881&amp;waypoints=-29.75717%2C-57.08659%7C-29.75713%2C-57.08687%7C-29.75715%2C-57.08789%7C-29.756248%2C-57.087259%7C-29.75596%2C-57.08814&amp;travelmode=walking" target="_blank" rel="noopener noreferrer">Rota completa a pé</a>
+          <a class="botao-link" href="#mapa">Ver no mapa</a>
+        </div>
+      </article>
+
+      <article class="cartao roteiro roteiro-orla">
+        <span class="etiqueta">Fim de tarde · Rio</span>
+        <h3>Orla e pôr do sol</h3>
+        <p class="meta">🕐 Estimativa: 1h a 2h. Chegue antes do pôr do sol e confira o <a href="#clima">clima</a>.</p>
+        <ol class="roteiro-paradas">
+          <li><span>Museu do Rio Uruguai</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.75037%2C-57.08312" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até o Museu do Rio Uruguai">Rota</a></li>
+          <li><span>Orla do Rio Uruguai</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.74981%2C-57.09056" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Orla do Rio Uruguai">Rota</a></li>
+          <li><span>Ponte Internacional Agustín Justo – Getúlio Vargas (vista da orla)</span><a href="#mapa" aria-label="Ver a Ponte Internacional no mapa do aplicativo">Mapa</a></li>
+        </ol>
+        <p class="aviso">A ponte é para apreciar da orla neste roteiro. Para atravessar, veja a seção <a href="#fronteira">Fronteira</a>.</p>
+        <div class="acoes">
+          <a class="botao-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=-29.75037%2C-57.08312&amp;destination=-29.74981%2C-57.09056&amp;travelmode=walking" target="_blank" rel="noopener noreferrer">Rota completa a pé</a>
+          <a class="botao-link" href="#mapa">Ver no mapa</a>
+        </div>
+      </article>
+
+      <article class="cartao roteiro roteiro-fronteira">
+        <span class="etiqueta">Outro país · Documentos</span>
+        <h3>Dia na fronteira</h3>
+        <p class="meta">🕐 Estimativa: meio dia a um dia. A migração pode demorar.</p>
+        <ol class="roteiro-paradas">
+          <li><span>Praça Barão do Rio Branco (saída)</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.756248%2C-57.087259" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Praça Barão do Rio Branco">Rota</a></li>
+          <li><span>Ponte Internacional Agustín Justo – Getúlio Vargas</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.74305%2C-57.09318" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Ponte Internacional Agustín Justo – Getúlio Vargas">Rota</a></li>
+          <li><span>Paso de los Libres (Argentina)</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.71558%2C-57.09518" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até Paso de los Libres">Rota</a></li>
+          <li><span>Orla do Rio Uruguai (volta)</span><a href="https://www.google.com/maps/dir/?api=1&amp;destination=-29.74981%2C-57.09056" target="_blank" rel="noopener noreferrer" aria-label="Traçar rota até a Orla do Rio Uruguai">Rota</a></li>
+        </ol>
+        <p class="aviso"><strong>Documento:</strong> RG físico de até 10 anos ou passaporte. Registre entrada e saída na migração, mesmo em visita curta. Menores podem precisar de autorização. Detalhes em <a href="#fronteira">Fronteira</a> e <a href="#transporte">Transporte</a>.</p>
+        <div class="acoes">
+          <a class="botao-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=-29.756248%2C-57.087259&amp;destination=-29.74981%2C-57.09056&amp;waypoints=-29.74305%2C-57.09318%7C-29.71558%2C-57.09518&amp;travelmode=driving" target="_blank" rel="noopener noreferrer">Rota completa</a>
+          <a class="botao-link" href="#mapa">Ver no mapa</a>
+        </div>
+      </article>
+
+    </div>
+    <p class="aviso">Roteiros de sugestão, sem preço nem horário prometido. A rota abre no mapa do aparelho.</p>
   </section>
 
   <section id="mapa" aria-labelledby="titulo-mapa">
@@ -733,7 +796,7 @@
   <p>Conecta Uruguaiana — encontros, empresas e turismo.<br>Criado por <strong>Vinicius Suarez</strong>.</p>
   <nav class="rodape-links" aria-label="Todas as seções">
     <a href="#clima">Clima</a><a href="#fronteira">Fronteira</a><a href="#favoritos">Favoritos</a>
-    <a href="#arredores">Arredores</a><a href="#transporte">Transporte</a><a href="#saude">Saúde</a>
+    <a href="#arredores">Arredores</a><a href="#roteiros">Roteiros</a><a href="#transporte">Transporte</a><a href="#saude">Saúde</a>
     <a href="#telefones">Telefones úteis</a><a href="#contato">Contato</a>
     <a href="privacidade.html">Privacidade</a>
     <a href="termos.html">Termos e regras</a>
