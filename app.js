@@ -3565,7 +3565,15 @@ carregarDadosReais();
     msg.textContent = "Carregando o clima…";
     carregar();
   });
-  carregar();
+  /* Internet lenta: cache aparece na hora; rede espera a tela respirar.
+     No modo economia de dados, só busca se a pessoa tocar. */
+  const cacheClima = lerCache();
+  if (cacheClima && Date.now() - cacheClima.em < VALIDADE_MS) carregar();
+  else if (navigator.connection && navigator.connection.saveData) {
+    if (cacheClima) desenhar(cacheClima.dados, cacheClima.em);
+    else { msg.textContent = "Modo economia de dados: toque para carregar o clima."; tentar.hidden = false; }
+  } else if ("requestIdleCallback" in window) requestIdleCallback(carregar, { timeout: 2500 });
+  else setTimeout(carregar, 1200);
 })();
 
 /* Fronteira: cotação peso/real (AwesomeAPI, gratuita e sem chave).
@@ -3632,7 +3640,13 @@ carregarDadosReais();
     msg.textContent = "Carregando a cotação…";
     carregar();
   });
-  carregar();
+  const cacheFronteira = lerCache();
+  if (cacheFronteira && Date.now() - cacheFronteira.em < VALIDADE_MS) carregar();
+  else if (navigator.connection && navigator.connection.saveData) {
+    if (cacheFronteira) desenhar(cacheFronteira.dados, cacheFronteira.em);
+    else { msg.textContent = "Modo economia de dados: toque para carregar a cotação."; tentar.hidden = false; }
+  } else if ("requestIdleCallback" in window) requestIdleCallback(carregar, { timeout: 3000 });
+  else setTimeout(carregar, 1600);
 })();
 
 /* Ajuda de instalação (iPhone, Android e computador) */

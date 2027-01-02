@@ -1,8 +1,8 @@
 "use strict";
 /* Service worker: guarda só a casca do próprio aplicativo para abrir
    offline. Nunca guarda respostas de outros sites nem dados da pessoa. */
-const CACHE = "conecta-uruguaiana-v57";
-const ARQUIVOS = ["./", "index.html", "privacidade.html", "termos.html", "styles.css", "tema.js", "idioma.js", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
+const CACHE = "conecta-uruguaiana-v58";
+const ARQUIVOS = ["./", "index.html", "styles.css", "tema.js", "idioma.js", "app.js", "backend-config.js", "manifest.webmanifest", "icon.svg", "icon-maskable.svg"];
 const CAMINHOS = new Set(ARQUIVOS.map(a => new URL(a, self.location.href).pathname));
 
 self.addEventListener("install", evento => {
@@ -27,7 +27,13 @@ self.addEventListener("fetch", evento => {
     /* Sem rede, abre a cópia guardada da própria página pedida (privacidade
        e termos incluídos); só cai para a tela inicial se ela não existir. */
     evento.respondWith(
-      fetch(evento.request).catch(() =>
+      fetch(evento.request).then(resposta => {
+        if (resposta.ok && resposta.type === "basic") {
+          const copia = resposta.clone();
+          caches.open(CACHE).then(cache => cache.put(evento.request, copia));
+        }
+        return resposta;
+      }).catch(() =>
         caches.match(evento.request, { ignoreSearch: true })
           .then(guardada => guardada || caches.match("index.html")))
     );
